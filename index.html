@@ -33,6 +33,7 @@
   <div id="camera" hidden>
     <div id="finder"><video id="live" playsinline muted></video><div id="count" aria-live="assertive"></div></div>
     <button id="shoot" type="button">Take</button> <button id="flip" type="button">Switch camera</button>
+    <p><label>Look <select id="shotLook"></select></label></p>
     <p><label>Photos <input id="photos" type="number" inputmode="numeric" min="1" max="200" value="1"></label>
     <label>over <input id="seconds" type="number" inputmode="numeric" min="0" max="3600" value="3"> seconds</label></p>
     <p><label>Camera <select id="order"><option value="same">The one showing</option><option value="alternate">Front, back, front, back…</option></select></label></p>
@@ -1396,29 +1397,36 @@ function render(photo, name) {
   return out;
 }
 
-function apply(name) {
-  look = name;
-  showStar();
-  after.getContext("2d").drawImage(render(before, name), 0, 0);
+// the look with the add-on's default finish
+function styled(photo, name) {
+  const out = render(photo, name);
   if (name !== "Original") {  // the add-on's default Vignette 0.3 and Grain 0.15
-    const finished = pixels(after), w = after.width;
-    shade(finished.data, w, after.height, (c, i, u, v) => {
+    const finished = pixels(out), w = out.width;
+    shade(finished.data, w, out.height, (c, i, u, v) => {
       const k = (1 - 0.3 * smoother(0.55, 1.45, Math.hypot(2 * u - 1, 2 * v - 1))) *
         (1 + (hash((i / 4) % w, (i / 4 / w) | 0, 9) - 0.5) * 0.09);
       c[0] *= k; c[1] *= k; c[2] *= k;
     });
-    after.getContext("2d").putImageData(finished, 0, 0);
+    out.getContext("2d").putImageData(finished, 0, 0);
   }
+  return out;
+}
+
+function apply(name) {
+  look = name;
+  showStar();
+  $("shotLook").value = name;
+  after.getContext("2d").drawImage(styled(before, name), 0, 0);
   for (const b of $("looks").children) b.setAttribute("aria-pressed", b.textContent === name);
   draw();
 }
 
 // the look faded over the original by the Strength slider: this is what is shown and saved
-function blended(canvas) {
+function blended(canvas, photo = before, done = after) {
   const g = canvas.getContext("2d");
-  g.drawImage(before, 0, 0);
+  g.drawImage(photo, 0, 0);
   g.globalAlpha = $("strength").value / 100;
-  g.drawImage(after, 0, 0);
+  g.drawImage(done, 0, 0);
   g.globalAlpha = 1;
   return canvas;
 }
@@ -1428,7 +1436,7 @@ const BORDERS = { "None": [0, 0, 0], "White": [0.04, 0.04, 0.04], "Black": [0.04
 let taken = Date.now();  // when the chosen photo was made
 
 // the photo with the date stamp and border added, drawn onto canvas
-function framed(photo, canvas) {
+function framed(photo, canvas, when = taken) {
   const w = photo.width, h = photo.height, short = Math.min(w, h), border = $("border").value;
   const [side, top, bottom] = BORDERS[border].map(part => Math.round(part * short));
   canvas.width = w + 2 * side;
@@ -1446,7 +1454,7 @@ function framed(photo, canvas) {
     for (const [text, x] of [["CAMERA STYLES 400", 0.08], ["▸ 24A", 0.72]]) g.fillText(text, canvas.width * x, canvas.height - bottom * 0.08);
   }
   if ($("stamp").checked) {
-    const d = new Date(taken), two = n => String(n).padStart(2, "0"), size = Math.round(short * 0.05);
+    const d = new Date(when), two = n => String(n).padStart(2, "0"), size = Math.round(short * 0.05);
     g.save();
     g.font = `bold ${size}px monospace`;
     g.textAlign = "right";
@@ -1694,6 +1702,41 @@ function showPlan() {
   $("plan").textContent = count === 1 ? `1 photo after ${every} s` : `${count} photos, one every ${every} s`;
 }
 
+// one camera frame with the chosen look, strength, border and date stamp
+async function finishShot(blob, when) {
+  const bitmap = await createImageBitmap(blob), photo = document.createElement("canvas");
+  const scale = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));  // same cap as chosen photos
+  photo.width = Math.round(bitmap.width * scale); photo.height = Math.round(bitmap.height * scale);
+  photo.getContext("2d").drawImage(bitmap, 0, 0, photo.width, photo.height);
+  bitmap.close();
+  const done = styled(photo, look), mixed = Object.assign(document.createElement("canvas"), { width: photo.width, height: photo.height });
+  return framed(blended(mixed, photo, done), document.createElement("canvas"), when);
+}
+const jpeg = canvas => new Promise(done => canvas.toBlob(done, "image/jpeg", 0.92));
+
+// all photos of a sequence on one picture; front and back sit side by side
+function photoSheet(cells, columns) {
+  const w = cells[0].picture.width, h = cells[0].picture.height;
+  if (!columns) columns = cells.length <= 8 ? 2 : Math.ceil(Math.sqrt(cells.length));
+  const rows = Math.ceil(cells.length / columns), gap = Math.round(w * 0.04), name = Math.round(w * 0.09);
+  const sheet = document.createElement("canvas");
+  sheet.width = columns * (w + gap) + gap;
+  sheet.height = rows * (h + name + gap) + gap;
+  const g = sheet.getContext("2d");
+  g.fillStyle = "#f7f5ef";
+  g.fillRect(0, 0, sheet.width, sheet.height);
+  g.font = `${Math.round(name * 0.7)}px monospace`;
+  g.textAlign = "center";
+  cells.forEach(({ picture, label }, i) => {
+    const x = gap + (i % columns) * (w + gap), y = gap + Math.floor(i / columns) * (h + name + gap);
+    const fit = Math.min(w / picture.width, h / picture.height), pw = picture.width * fit, ph = picture.height * fit;
+    g.drawImage(picture, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph);
+    g.fillStyle = "#222";
+    g.fillText(label, x + w / 2, y + h + name * 0.75);
+  });
+  return sheet;
+}
+
 // takes one photo into the editor, or a sequence into Downloads, spread evenly over the time
 async function shoot() {
   if (!stream) return;
@@ -1703,6 +1746,26 @@ async function shoot() {
   let lock = null;
   try { lock = await navigator.wakeLock.request("screen"); } catch (error) { /* the screen may dim */ }
   const { count, gap } = sequence(), alternate = $("order").value === "alternate", started = Date.now(), t0 = performance.now();
+  const waiting = [], cells = [], cell = Math.round(Math.min(600, 4000 / Math.ceil(Math.sqrt(count))));
+  async function finishWaiting() {
+    while (waiting.length) {
+      const { blob, label, number, when } = waiting.shift();
+      const file = `camera-styles-${started}-${String(number).padStart(3, "0")}-${label}.jpg`;
+      try {
+        $("message").textContent = `Styling ${label}…`;
+        await pause(30);  // let the message show first
+        const picture = await finishShot(blob, when);
+        download(await jpeg(picture), file);
+        const small = document.createElement("canvas");  // only a small copy is kept for the sheet
+        small.width = cell; small.height = Math.round(picture.height * cell / picture.width);
+        small.getContext("2d").drawImage(picture, 0, 0, small.width, small.height);
+        cells.push({ picture: small, label });
+      } catch (error) {
+        console.warn(error);
+        download(blob, file);  // never lose a shot: save it without the look
+      }
+    }
+  }
   const taken_ = { F: 0, B: 0 };
   for (let i = 0; i < count && !stopped; i++) {
     let due = t0 + (i + 1) * gap * 1000;
@@ -1722,12 +1785,19 @@ async function shoot() {
     if (!blob) break;
     if (count === 1) {
       await open(new File([blob], "photo.jpg", { type: "image/jpeg", lastModified: Date.now() }));
-      $("message").textContent = "Photo taken. It is below, ready for a look.";
+      $("message").textContent = "Photo taken. It is below, with your look.";
     } else {
       const side = facing === "user" ? "F" : "B", label = side + ++taken_[side];
-      download(blob, `camera-styles-${started}-${String(i + 1).padStart(3, "0")}-${label}.jpg`);
-      $("message").textContent = `${label}: photo ${i + 1} of ${count} saved. Keep the screen on.`;
+      waiting.push({ blob, label, number: i + 1, when: Date.now() });
+      $("message").textContent = `${label}: photo ${i + 1} of ${count} taken. Keep the screen on.`;
+      if (gap >= 8) await finishWaiting();  // time to style it now; otherwise after the last photo
     }
+  }
+  await finishWaiting();
+  if (cells.length > 1) {
+    const sheet = await jpeg(photoSheet(cells, alternate ? 2 : 0));
+    if (sheet) download(sheet, `camera-styles-${started}-sheet.jpg`);
+    $("message").textContent = sheet ? `${cells.length} photos and a photo sheet saved.` : `${cells.length} photos saved. The sheet was too big to make.`;
   }
   if (lock) lock.release();
   $("shoot").textContent = "Take";
@@ -1768,6 +1838,12 @@ async function lookForThumb() {
 }
 lookForThumb();
 $("start").onclick = () => stream ? stopCamera() : startCamera();
+for (const [category, looks] of [["", ["Original"]], ...Object.entries(CATEGORIES)]) {
+  const group = category ? $("shotLook").appendChild(Object.assign(document.createElement("optgroup"), { label: category })) : $("shotLook");
+  for (const name of looks) group.append(new Option(name));
+}
+$("shotLook").value = look;
+$("shotLook").onchange = () => { look = $("shotLook").value; if (!$("editor").hidden) apply(look); };
 $("flip").onclick = () => { facing = facing === "user" ? "environment" : "user"; startCamera(); };
 $("shoot").onclick = shoot;
 $("photos").oninput = $("seconds").oninput = showPlan;
@@ -1870,9 +1946,12 @@ if (location.hash === "#test") (async () => {
   download = (blob, name) => saved.push({ blob, name });
   $("photos").value = "6"; $("seconds").value = "12"; $("order").value = "alternate";
   showPlan();
+  look = "Sepia";
   console.assert($("plan").textContent === "6 photos, one every 2 s", "plan", $("plan").textContent);
   began = performance.now();
   await shoot();
+  const sheet_ = saved.pop(), size = await createImageBitmap(sheet_.blob);
+  console.assert(sheet_.name.endsWith("-sheet.jpg") && saved.length === 6 && size.width === 2 * (600 + 24) + 24 && size.height === 3 * (450 + 54 + 24) + 24, "photo sheet", saved.length, size.width, size.height);
   const labels = saved.map(s => s.name.split("-").pop().replace(".jpg", "")).join(" ");
   console.assert(labels === "F1 B1 F2 B2 F3 B3", "front and back order", labels);
   console.assert(performance.now() - began > 11900 && performance.now() - began < 16000, "sequence time", performance.now() - began);
@@ -1880,7 +1959,9 @@ if (location.hash === "#test") (async () => {
   for (const s of saved) {
     const probe = document.createElement("canvas").getContext("2d");
     probe.drawImage(await createImageBitmap(s.blob), 0, 0);
-    reds.push(probe.getImageData(100, 100, 1, 1).data[0] > 100 ? "F" : "B");
+    const [r, g_, b_] = probe.getImageData(320, 240, 1, 1).data;
+    console.assert(r > g_ && g_ > b_, "look on every photo", r, g_, b_);  // sepia: both cameras come out brown
+    reds.push(r > 45 ? "F" : "B");
   }
   console.assert(reds.join("") === "FBFBFB", "each photo from the right camera", reds.join(""));
   let shots = 0;
