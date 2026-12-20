@@ -4,19 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Camera Styles</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#111111">
 <style>
   body { margin: 0; padding: 12px; background: #111; color: #eee; font: 16px system-ui, sans-serif; text-align: center; }
   h1 { font-size: 20px; margin: 4px 0 12px; }
-  canvas { max-width: 100%; max-height: 42vh; }
+  #view { max-width: 100%; max-height: 42vh; }
   button, .file { display: inline-block; margin: 3px; padding: 10px 12px; border: 1px solid #555; border-radius: 10px; background: #222; color: #eee; font: inherit; cursor: pointer; }
   button[aria-pressed="true"] { background: #e9b44c; color: #111; border-color: #e9b44c; }
   .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
   .file:focus-within { outline: 2px solid #e9b44c; }
   #looks { max-height: 24vh; overflow: auto; }
   summary { padding: 10px; cursor: pointer; }
-  #finder { position: relative; }
-  #live { max-width: 100%; max-height: 50vh; }
+  #sliders label { display: block; }
+  #tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  #tabs button { flex: 1; }
+  #camera { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; }
+  #finder { position: relative; flex: 1; min-height: 0; }
+  #live, #preview, #guides { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #settings { max-height: 45vh; overflow: auto; background: #111; }
+  #bar { display: flex; justify-content: space-around; align-items: center; padding: 8px; }
+  #bar button { min-width: 52px; min-height: 52px; }
+  #shoot { width: 76px; height: 76px; border-radius: 50%; background: #eee; color: #111; border: 5px solid #888; font-weight: bold; }
+  body.viewing { overflow: hidden; }
+  body.viewing #message { position: fixed; z-index: 11; top: 8px; left: 8px; right: 8px; margin: 0; text-shadow: 0 0 6px #000; pointer-events: none; }
   #count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30vw; font-weight: bold; text-shadow: 0 0 12px #000; pointer-events: none; }
+  input[type=text] { font: inherit; padding: 8px; }
   input[type=number] { width: 5em; font: inherit; padding: 6px; }
   select { margin: 4px; padding: 10px; border-radius: 10px; background: #222; color: #eee; font: inherit; }
   input[type=range] { width: 100%; height: 40px; }
@@ -25,43 +39,76 @@
 </head>
 <body>
 <h1>Camera Styles</h1>
-<label class="file">Take photo <input type="file" accept="image/*" capture="environment"></label>
-<label class="file">Choose photo <input type="file" accept="image/*"></label>
-<details>
-  <summary>Live camera: timer, photo time lapse, thumbs up</summary>
-  <button id="start" type="button">Start camera</button>
-  <div id="camera" hidden>
-    <div id="finder"><video id="live" playsinline muted></video><div id="count" aria-live="assertive"></div></div>
-    <button id="shoot" type="button">Take</button> <button id="flip" type="button">Switch camera</button>
+<nav id="tabs">
+  <button type="button" data-tab="camera" aria-pressed="true">Camera</button>
+  <button type="button" data-tab="edit" aria-pressed="false">Edit</button>
+  <button type="button" data-tab="video" aria-pressed="false">Video</button>
+</nav>
+<section id="tab-camera">
+  <button id="start" type="button">Open camera</button>
+  <p>Timer, sequences, triggers and recipes are under ⚙ in the camera.</p>
+</section>
+<div id="camera" hidden>
+  <div id="finder">
+    <video id="live" playsinline muted></video>
+    <canvas id="preview" hidden></canvas>
+    <canvas id="guides"></canvas>
+    <div id="count" aria-live="assertive"></div>
+  </div>
+  <div id="settings" hidden>
+    <p><label>Recipe <select id="recipe"></select></label> <button id="saveRecipe" type="button">Save</button> <button id="dropRecipe" type="button">Delete</button></p>
     <p><label>Look <select id="shotLook"></select></label></p>
+    <p><label>Look per shot <select id="addLook"><option value="">Add a look…</option></select></label> <button id="clearLooks" type="button">Clear</button></p>
+    <p id="looksList"></p>
     <p><label>Photos <input id="photos" type="number" inputmode="numeric" min="1" max="200" value="1"></label>
     <label>over <input id="seconds" type="number" inputmode="numeric" min="0" max="3600" value="3"> seconds</label></p>
     <p><label>Camera <select id="order"><option value="same">The one showing</option><option value="alternate">Front, back, front, back…</option></select></label></p>
     <p id="plan"></p>
-    <p><label><input id="thumb" type="checkbox"> Thumbs up takes a photo</label></p>
+    <p><label>Double exposure <select id="blend"><option value="off">Off</option><option value="glow">Glow</option><option value="even">Even mix</option></select></label></p>
+    <p><label>Sheet <select id="sheet"><option value="strip">Photo strip</option><option value="film">Film strip</option><option value="contact">Contact sheet</option></select></label>
+    <label>Title <input id="title" type="text" maxlength="40" placeholder="Your name"></label></p>
+    <p>Also take a photo on:<br>
+    <label><input id="thumb" type="checkbox"> Thumbs up</label> <label><input id="palm" type="checkbox"> Open palm</label>
+    <label><input id="clap" type="checkbox"> Clap</label> <label><input id="motion" type="checkbox"> Movement</label></p>
+    <p><label><input id="grid" type="checkbox"> Grid</label> <label><input id="level" type="checkbox"> Level</label></p>
   </div>
-</details>
-<details>
-  <summary>Camera tools: long exposure and time lapse</summary>
+  <div id="bar">
+    <button id="close" type="button" aria-label="Close camera">✕</button>
+    <button id="shoot" type="button">Take</button>
+    <button id="flip" type="button" aria-label="Switch camera">⟲</button>
+    <button id="gear" type="button" aria-label="Camera settings">⚙</button>
+  </div>
+</div>
+<section id="tab-video" hidden>
   <p>Hold the phone still (lean it on something), record a video, then pick it here.</p>
   <label>Long exposure <select id="exposure"><option value="smooth">Smooth water and crowds</option><option value="trails">Light trails</option></select></label>
   <label class="file">Make long exposure <input id="long" type="file" accept="video/*"></label>
   <p></p>
   <label>Time lapse <select id="speed"><option value="4">4× faster</option><option value="8" selected>8× faster</option><option value="16">16× faster</option></select></label>
   <label class="file">Make time lapse <input id="lapse" type="file" accept="video/*"></label>
-</details>
+</section>
 <p id="message" role="status">Take or choose a photo to start.</p>
+<section id="tab-edit" hidden>
+<label class="file">Take photo <input type="file" accept="image/*" capture="environment"></label>
+<label class="file">Choose photo <input type="file" accept="image/*"></label>
 <div id="editor" hidden>
   <canvas id="view"></canvas>
   <label>Strength <span id="percent">100%</span> <input id="strength" type="range" min="0" max="100" value="100"></label>
+  <details id="adjust">
+    <summary>Adjust colour</summary>
+    <label>Tool <select id="tool"></select></label>
+    <div id="sliders"></div>
+    <button id="resetTool" type="button">Reset this tool</button> <button id="resetAll" type="button">Reset all</button>
+  </details>
   <label>Border <select id="border"><option>None</option><option>White</option><option>Black</option><option>Polaroid</option><option>Film strip</option></select></label>
   <label><input id="stamp" type="checkbox"> Date stamp</label>
   <label>Before and after <input id="split" type="range" min="0" max="100" value="0"></label>
   <label>Category <select id="category"></select></label>
   <button id="star" type="button">☆ Add to favourites</button>
   <div id="looks"></div>
-  <button id="save">Save photo</button>
+  <button id="save">Save photo</button> <button id="keepRecipe" type="button">Save as recipe</button>
 </div>
+</section>
 <script>
 // colour tables copied from the Blender add-on by export_luts.py: 17 x 17 x 17 entries, red changing fastest
 const N = 17;
@@ -1422,6 +1469,133 @@ function apply(name) {
 }
 
 // the look faded over the original by the Strength slider: this is what is shown and saved
+// ---------- colour tools: they change the finished picture, after the look ----------
+// each slider is [id, label, lowest, highest, resting value, step]
+const TOOLS = {
+  "Color Balance": ["Shadows", "Midtones", "Highlights"].flatMap(range => ["Cyan – Red", "Magenta – Green", "Yellow – Blue"]
+    .map((pair, n) => [`bal${range[0]}${n}`, `${range}: ${pair}`, -100, 100, 0])),
+  "Color Temperature": [["temp", "Colder – Warmer", -100, 100, 0]],
+  "Hue-Chroma": [["hcHue", "Hue", -180, 180, 0], ["hcChroma", "Chroma", -100, 100, 0], ["hcLight", "Lightness", -100, 100, 0]],
+  "Hue-Saturation": [["hsHue", "Hue", -180, 180, 0], ["hsSat", "Saturation", -100, 100, 0], ["hsLight", "Lightness", -100, 100, 0]],
+  "Saturation": [["sat", "Saturation %", 0, 200, 100]],
+  "Exposure": [["ev", "Exposure", -3, 3, 0, 0.1], ["black", "Black level", -10, 10, 0]],
+  "Shadows-Highlights": [["shadows", "Shadows", -100, 100, 0], ["lights", "Highlights", -100, 100, 0]],
+  "Brightness-Contrast": [["bright", "Brightness", -100, 100, 0], ["contrast", "Contrast", -100, 100, 0]],
+  "Levels": [["inLow", "Input black", 0, 254, 0], ["inHigh", "Input white", 1, 255, 255], ["gamma", "Midtones", 0.1, 3, 1, 0.05],
+    ["outLow", "Output black", 0, 255, 0], ["outHigh", "Output white", 0, 255, 255]],
+  "Curves": [["cur0", "Black point", 0, 100, 0], ["cur1", "Dark tones", 0, 100, 25], ["cur2", "Mid tones", 0, 100, 50],
+    ["cur3", "Light tones", 0, 100, 75], ["cur4", "White point", 0, 100, 100]],
+  "Invert": [["invert", "Invert", 0, 1, 0]],
+  "Linear Invert": [["linvert", "Linear Invert", 0, 1, 0]],
+  "Value Invert": [["vinvert", "Value Invert", 0, 1, 0]],
+};
+const RESTING = Object.fromEntries(Object.values(TOOLS).flat().map(([id, , , , value]) => [id, value]));
+let adjust = { ...RESTING };
+const changedTool = name => TOOLS[name].some(([id]) => adjust[id] !== RESTING[id]);
+const adjusted = () => Object.keys(TOOLS).some(changedTool);
+
+const unit = v => v < 0 ? 0 : v > 1 ? 1 : v;
+function hslShift([r, g, b], turn, saturation, lightness) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), span = max - min;
+  let light = (max + min) / 2, sat = span ? span / (1 - Math.abs(2 * light - 1)) : 0;
+  let hue = !span ? 0 : max === r ? (g - b) / span : max === g ? (b - r) / span + 2 : (r - g) / span + 4;
+  hue = ((hue * 60 + turn) % 360 + 360) % 360;
+  sat = unit(sat * (1 + saturation));
+  light = lightness < 0 ? light * (1 + lightness) : light + (1 - light) * lightness;
+  const chroma = (1 - Math.abs(2 * light - 1)) * sat, low = light - chroma / 2;
+  return [0, 8, 4].map(n => { const k = (n + hue / 30) % 12; return low + chroma * (0.5 - Math.max(-0.5, Math.min(0.5, Math.min(k - 3, 9 - k) / 2))); });
+}
+// hue and chroma as the eye sees them (the Oklab colour space)
+function lchShift([r, g, b], turn, chroma, lightness) {
+  const [x, y, z] = [r, g, b].map(linear);
+  const l = Math.cbrt(0.4122 * x + 0.5363 * y + 0.0514 * z), m = Math.cbrt(0.2119 * x + 0.6807 * y + 0.1074 * z), s = Math.cbrt(0.0883 * x + 0.2817 * y + 0.63 * z);
+  const L = 0.2105 * l + 0.7936 * m - 0.0041 * s + lightness * 0.5;
+  const a0 = 1.978 * l - 2.4286 * m + 0.4506 * s, b0 = 0.0259 * l + 0.7828 * m - 0.8087 * s;
+  const angle = turn * Math.PI / 180, A = (a0 * Math.cos(angle) - b0 * Math.sin(angle)) * (1 + chroma), B = (a0 * Math.sin(angle) + b0 * Math.cos(angle)) * (1 + chroma);
+  const l2 = (L + 0.3963 * A + 0.2158 * B) ** 3, m2 = (L - 0.1056 * A - 0.0639 * B) ** 3, s2 = (L - 0.0895 * A - 1.2915 * B) ** 3;
+  return [4.0767 * l2 - 3.3077 * m2 + 0.231 * s2, -1.2684 * l2 + 2.6098 * m2 - 0.3413 * s2, -0.0042 * l2 - 0.7034 * m2 + 1.7076 * s2].map(v => srgb(unit(v)));
+}
+
+// changes the canvas itself and hands it back
+function recolour(canvas) {
+  if (!adjusted()) return canvas;
+  const a = adjust, data = pixels(canvas), p = data.data;
+  // the tools that treat each channel on its own become one table per channel
+  const points = [0, 1, 2, 3, 4].map(n => [n / 4, a[`cur${n}`] / 100]), slope = Math.tan((a.contrast / 100 * 0.99 + 1) * Math.PI / 4);
+  const table = [0, 1, 2].map(n => Float32Array.from({ length: 256 }, (_, i) => {
+    const warm = [1 + 0.3 * a.temp / 100, 1, 1 - 0.3 * a.temp / 100][n];
+    let v = srgb(unit((linear(i / 255) - a.black / 100) * 2 ** a.ev * warm));
+    v = unit(v + 0.4 / 100 * (a[`balS${n}`] * (1 - v) ** 2 + a[`balM${n}`] * 4 * v * (1 - v) + a[`balH${n}`] * v * v));
+    v = unit((v * 255 - a.inLow) / Math.max(1, a.inHigh - a.inLow)) ** (1 / a.gamma);
+    v = (a.outLow + v * (a.outHigh - a.outLow)) / 255;
+    if (changedTool("Curves")) v = curveAt(points, v);
+    return unit((v - 0.5) * slope + 0.5 + a.bright / 200);
+  }));
+  const tones = changedTool("Shadows-Highlights"), hs = changedTool("Hue-Saturation"), hc = changedTool("Hue-Chroma");
+  for (let i = 0; i < p.length; i += 4) {
+    let c = [table[0][p[i]], table[1][p[i + 1]], table[2][p[i + 2]]];
+    if (tones) {
+      const light = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], lift = (a.shadows * (1 - light) ** 2 + a.lights * light * light) / 250;
+      c = c.map(v => unit(v + lift));
+    }
+    if (hs) c = hslShift(c, a.hsHue, a.hsSat / 100, a.hsLight / 100);
+    if (hc) c = lchShift(c, a.hcHue, a.hcChroma / 100, a.hcLight / 100);
+    if (a.sat !== 100) {
+      const grey_ = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+      c = c.map(v => unit(grey_ + (v - grey_) * a.sat / 100));
+    }
+    if (a.invert) c = c.map(v => 1 - v);
+    if (a.linvert) c = c.map(v => srgb(1 - linear(v)));
+    if (a.vinvert) {  // turns light into dark but keeps each colour's hue
+      const top = Math.max(...c);
+      c = top ? c.map(v => v * (1 - top) / top) : [1, 1, 1];
+    }
+    p[i] = c[0] * 255 + 0.5; p[i + 1] = c[1] * 255 + 0.5; p[i + 2] = c[2] * 255 + 0.5;
+  }
+  canvas.getContext("2d").putImageData(data, 0, 0);
+  return canvas;
+}
+
+let redraw = 0;  // waits for the slider to settle before redoing a big photo
+function adjustChanged() {
+  for (const option of $("tool").options) option.textContent = (changedTool(option.value) ? "● " : "") + option.value;
+  clearTimeout(redraw);
+  redraw = setTimeout(() => { if (!$("editor").hidden) draw(); }, 40);
+}
+function showTool() {
+  $("sliders").textContent = "";
+  for (const [id, label, low, high, resting, step = 1] of TOOLS[$("tool").value]) {
+    const row = document.createElement("label"), input = document.createElement("input"), value = document.createElement("span");
+    if (high === 1 && low === 0) {
+      input.type = "checkbox"; input.checked = !!adjust[id];
+      row.append(input, " " + label);
+      input.onchange = () => { adjust[id] = input.checked ? 1 : 0; adjustChanged(); };
+    } else {
+      input.type = "range"; input.min = low; input.max = high; input.step = step; input.value = adjust[id];
+      value.textContent = adjust[id];
+      row.append(label + " ", value, input);
+      input.oninput = () => { adjust[id] = +input.value; value.textContent = input.value; adjustChanged(); };
+    }
+    input.id = "adj-" + id;
+    $("sliders").append(row);
+  }
+}
+// used by recipes and Reset: anything missing or out of range goes back to resting
+function setAdjust(saved) {
+  adjust = { ...RESTING };
+  for (const [id, , low, high] of Object.values(TOOLS).flat()) {
+    const value = saved && saved[id];
+    if (Number.isFinite(value) && value >= low && value <= high) adjust[id] = value;
+  }
+  showTool();
+  adjustChanged();
+}
+for (const name of Object.keys(TOOLS)) $("tool").append(new Option(name, name));
+$("tool").onchange = showTool;
+$("resetTool").onclick = () => setAdjust({ ...adjust, ...Object.fromEntries(TOOLS[$("tool").value].map(([id]) => [id, RESTING[id]])) });
+$("resetAll").onclick = () => setAdjust();
+showTool();
+
 function blended(canvas, photo = before, done = after) {
   const g = canvas.getContext("2d");
   g.drawImage(photo, 0, 0);
@@ -1473,12 +1647,20 @@ function draw() {
   compare.width = before.width;
   compare.height = before.height;
   const ctx = compare.getContext("2d");
-  blended(compare);
+  recolour(blended(compare));
   if (x) ctx.drawImage(before, 0, 0, x, compare.height, 0, 0, x, compare.height);
   ctx.fillStyle = "#fff";
   if (x) ctx.fillRect(x, 0, Math.max(2, compare.width / 300), compare.height);
   framed(compare, view);
 }
+
+function showTab(name) {
+  for (const button of $("tabs").children) {
+    button.setAttribute("aria-pressed", button.dataset.tab === name);
+    $("tab-" + button.dataset.tab).hidden = button.dataset.tab !== name;
+  }
+}
+for (const button of $("tabs").children) button.onclick = () => showTab(button.dataset.tab);
 
 async function open(file) {
   if (!file) return;
@@ -1491,6 +1673,7 @@ async function open(file) {
     bitmap.close();
     taken = file.lastModified || Date.now();
     $("editor").hidden = false;
+    showTab("edit");
     $("message").textContent = "";
     apply(look);
   } catch (error) {
@@ -1540,7 +1723,7 @@ function download(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-$("save").onclick = () => framed(blended(Object.assign(document.createElement("canvas"), { width: after.width, height: after.height })), document.createElement("canvas")).toBlob(blob => {
+$("save").onclick = () => framed(recolour(blended(Object.assign(document.createElement("canvas"), { width: after.width, height: after.height }))), document.createElement("canvas")).toBlob(blob => {
   if (!blob) { $("message").textContent = "The photo could not be saved."; return; }
   download(blob, "camera-styles-" + look.replace(/\W+/g, "-").toLowerCase() + "-" + Date.now() + ".jpg");
   $("message").textContent = "Saved to your downloads.";
@@ -1640,6 +1823,115 @@ $("lapse").onchange = () => tool($("lapse"), async file => {
   $("message").textContent = "Time lapse saved to your downloads.";
 });
 
+// ---------- art style: a look per shot, double exposure, saved recipes ----------
+let shotLooks = [];  // when filled, a sequence steps through these instead of one look
+let upcoming = null;  // the look the preview shows while a sequence counts down
+function showShotLooks() {
+  $("looksList").textContent = shotLooks.map((name, i) => `${i + 1} ${name}`).join(", ");
+}
+function fillLooks(select) {
+  for (const [category, looks] of [["", ["Original"]], ...Object.entries(CATEGORIES)]) {
+    const group = category ? select.appendChild(Object.assign(document.createElement("optgroup"), { label: category })) : select;
+    for (const name of looks) group.append(new Option(name));
+  }
+}
+
+// the front picture laid over the back one, filling it
+function doubled(back, front, blend) {
+  const c = Object.assign(document.createElement("canvas"), { width: back.width, height: back.height }), g = c.getContext("2d");
+  g.drawImage(back, 0, 0);
+  if (blend === "glow") g.globalCompositeOperation = "screen";
+  g.globalAlpha = blend === "glow" ? 0.85 : 0.5;
+  const fill = Math.max(c.width / front.width, c.height / front.height), w = front.width * fill, h = front.height * fill;
+  g.drawImage(front, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  return c;
+}
+async function countTo(due) {
+  for (let left = due - performance.now(); left > 0 && !stopped; left = due - performance.now()) {
+    $("count").textContent = Math.ceil(left / 1000);
+    await pause(Math.min(200, left));
+  }
+  $("count").textContent = "";
+}
+async function turnTo(side) {
+  if (facing === side) return true;
+  facing = side;
+  return openCamera();
+}
+// the second half of a double exposure: swap to the front camera and give time to pose
+async function addFront(back) {
+  if (!await turnTo("user")) return null;
+  $("message").textContent = "Now you: look at the front camera.";
+  await countTo(performance.now() + 2500);
+  if (stopped) return null;
+  const front = await grab();
+  if (!front) return null;
+  const a = await createImageBitmap(back), b = await createImageBitmap(front);
+  const mixed = doubled(a, b, $("blend").value);
+  a.close(); b.close();
+  return jpeg(mixed);
+}
+
+// a recipe is the look and the settings around it, kept by the phone's browser
+const RECIPE = ["strength", "border", "stamp", "photos", "seconds", "order", "blend", "sheet", "title"];
+let recipes = {};
+try { recipes = Object.assign({}, JSON.parse(localStorage.getItem("recipes") || "{}")); } catch (error) { recipes = {}; }
+function showRecipes(chosen = "") {
+  $("recipe").textContent = "";
+  $("recipe").append(new Option(Object.keys(recipes).length ? "Choose…" : "None saved yet", ""));
+  for (const name of Object.keys(recipes)) $("recipe").append(new Option(name));
+  $("recipe").value = chosen;
+}
+function keepRecipes() {
+  try { localStorage.setItem("recipes", JSON.stringify(recipes)); }
+  catch (error) { $("message").textContent = "This phone will forget recipes when the app closes."; }
+}
+function saveRecipe() {
+  const name = (prompt("Name this recipe") || "").trim().slice(0, 40);
+  if (!name || name === "__proto__") return;
+  const recipe = { look, shotLooks: [...shotLooks], adjust: { ...adjust } };
+  for (const id of RECIPE) recipe[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value;
+  recipes[name] = recipe;
+  showRecipes(name);
+  $("message").textContent = `Recipe "${name}" saved.`;
+  keepRecipes();
+}
+function useRecipe(name) {
+  const recipe = recipes[name];
+  if (!recipe) return;
+  for (const id of RECIPE) {
+    const control = $(id), value = recipe[id];
+    if (value === undefined) continue;
+    if (control.type === "checkbox") control.checked = !!value;
+    else if (!control.options || [...control.options].some(option => option.value === value)) control.value = value;
+  }
+  $("percent").textContent = $("strength").value + "%";
+  shotLooks = (Array.isArray(recipe.shotLooks) ? recipe.shotLooks : []).filter(item => NAMES.includes(item));
+  look = NAMES.includes(recipe.look) ? recipe.look : "Original";
+  $("shotLook").value = look;
+  showShotLooks();
+  showPlan();
+  setAdjust(recipe.adjust);
+  if (!$("editor").hidden) apply(look);
+}
+fillLooks($("addLook"));
+$("addLook").onchange = () => {
+  if ($("addLook").value) shotLooks.push($("addLook").value);
+  $("addLook").value = "";
+  showShotLooks();
+};
+$("clearLooks").onclick = () => { shotLooks = []; showShotLooks(); };
+$("saveRecipe").onclick = $("keepRecipe").onclick = saveRecipe;
+$("recipe").onchange = () => useRecipe($("recipe").value);
+$("dropRecipe").onclick = () => {
+  const name = $("recipe").value;
+  if (!recipes[name] || !confirm(`Delete the recipe "${name}"?`)) return;
+  delete recipes[name];
+  showRecipes();
+  keepRecipes();
+};
+showRecipes();
+
 // ---------- live camera: timer, photo time lapse, thumbs up ----------
 const HANDS = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task";
@@ -1653,7 +1945,8 @@ function stopCamera() {
   stream = null;
   stopped = true;
   $("camera").hidden = true;
-  $("start").textContent = "Start camera";
+  document.body.classList.remove("viewing");
+  if (ears) { ears.mic.getTracks().forEach(track => track.stop()); ears.audio.close(); ears = null; }
 }
 // opens the camera that "facing" names; phones allow only one at a time
 async function openCamera() {
@@ -1680,8 +1973,9 @@ async function startCamera() {
   stopCamera();
   if (!await openCamera()) return;
   $("camera").hidden = false;
-  $("start").textContent = "Stop camera";
+  document.body.classList.add("viewing");
   $("message").textContent = "";
+  listen();
 }
 
 function grab() {
@@ -1703,37 +1997,56 @@ function showPlan() {
 }
 
 // one camera frame with the chosen look, strength, border and date stamp
-async function finishShot(blob, when) {
+async function finishShot(blob, when, name = look) {
   const bitmap = await createImageBitmap(blob), photo = document.createElement("canvas");
   const scale = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));  // same cap as chosen photos
   photo.width = Math.round(bitmap.width * scale); photo.height = Math.round(bitmap.height * scale);
   photo.getContext("2d").drawImage(bitmap, 0, 0, photo.width, photo.height);
   bitmap.close();
-  const done = styled(photo, look), mixed = Object.assign(document.createElement("canvas"), { width: photo.width, height: photo.height });
-  return framed(blended(mixed, photo, done), document.createElement("canvas"), when);
+  const done = styled(photo, name), mixed = Object.assign(document.createElement("canvas"), { width: photo.width, height: photo.height });
+  return framed(recolour(blended(mixed, photo, done)), document.createElement("canvas"), when);
 }
 const jpeg = canvas => new Promise(done => canvas.toBlob(done, "image/jpeg", 0.92));
 
-// all photos of a sequence on one picture; front and back sit side by side
-function photoSheet(cells, columns) {
+// all photos of a sequence on one picture, in one of three designs
+const SHEETS = {
+  strip: { paper: "#f7f5ef", ink: "#222" },
+  film: { paper: "#0b0b0b", ink: "#e0a030", holes: true },
+  contact: { paper: "#1c1c1c", ink: "#eee", frame: true },
+};
+function photoSheet(cells, columns, design = "strip", title = "") {
+  const style = SHEETS[design] || SHEETS.strip;
   const w = cells[0].picture.width, h = cells[0].picture.height;
+  if (design === "contact") columns = Math.min(cells.length, Math.max(4, Math.ceil(Math.sqrt(cells.length))));
   if (!columns) columns = cells.length <= 8 ? 2 : Math.ceil(Math.sqrt(cells.length));
   const rows = Math.ceil(cells.length / columns), gap = Math.round(w * 0.04), name = Math.round(w * 0.09);
+  const side = style.holes ? Math.round(w * 0.1) : 0, head = title ? Math.round(w * 0.16) : 0;
   const sheet = document.createElement("canvas");
-  sheet.width = columns * (w + gap) + gap;
-  sheet.height = rows * (h + name + gap) + gap;
+  sheet.width = columns * (w + gap) + gap + 2 * side;
+  sheet.height = rows * (h + name + gap) + gap + head;
   const g = sheet.getContext("2d");
-  g.fillStyle = "#f7f5ef";
+  g.fillStyle = style.paper;
   g.fillRect(0, 0, sheet.width, sheet.height);
-  g.font = `${Math.round(name * 0.7)}px monospace`;
+  if (style.holes) {
+    const hole = side * 0.5;
+    g.fillStyle = "#e8e4da";
+    for (let y = hole / 2; y < sheet.height; y += hole * 1.7) for (const x of [side * 0.25, sheet.width - side * 0.75]) g.fillRect(x, y, hole, hole);
+  }
   g.textAlign = "center";
+  g.font = `${Math.round(name * 0.7)}px monospace`;
   cells.forEach(({ picture, label }, i) => {
-    const x = gap + (i % columns) * (w + gap), y = gap + Math.floor(i / columns) * (h + name + gap);
+    const x = side + gap + (i % columns) * (w + gap), y = gap + Math.floor(i / columns) * (h + name + gap);
     const fit = Math.min(w / picture.width, h / picture.height), pw = picture.width * fit, ph = picture.height * fit;
     g.drawImage(picture, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph);
-    g.fillStyle = "#222";
-    g.fillText(label, x + w / 2, y + h + name * 0.75);
+    if (style.frame) { g.strokeStyle = "#888"; g.lineWidth = Math.max(1, gap / 8); g.strokeRect(x, y, w, h); }
+    g.fillStyle = style.ink;
+    g.fillText(design === "strip" ? label : `▸ ${label}`, x + w / 2, y + h + name * 0.75);
   });
+  if (title) {
+    g.fillStyle = style.ink;
+    g.font = `bold ${Math.round(head * 0.5)}px monospace`;
+    g.fillText(title, sheet.width / 2, sheet.height - head * 0.35, sheet.width - 2 * (gap + side));
+  }
   return sheet;
 }
 
@@ -1749,12 +2062,12 @@ async function shoot() {
   const waiting = [], cells = [], cell = Math.round(Math.min(600, 4000 / Math.ceil(Math.sqrt(count))));
   async function finishWaiting() {
     while (waiting.length) {
-      const { blob, label, number, when } = waiting.shift();
+      const { blob, label, number, when, name } = waiting.shift();
       const file = `camera-styles-${started}-${String(number).padStart(3, "0")}-${label}.jpg`;
       try {
         $("message").textContent = `Styling ${label}…`;
         await pause(30);  // let the message show first
-        const picture = await finishShot(blob, when);
+        const picture = await finishShot(blob, when, name);
         download(await jpeg(picture), file);
         const small = document.createElement("canvas");  // only a small copy is kept for the sheet
         small.width = cell; small.height = Math.round(picture.height * cell / picture.width);
@@ -1766,47 +2079,50 @@ async function shoot() {
       }
     }
   }
-  const taken_ = { F: 0, B: 0 };
+  const taken_ = { F: 0, B: 0, D: 0 }, double = $("blend").value !== "off";
   for (let i = 0; i < count && !stopped; i++) {
     let due = t0 + (i + 1) * gap * 1000;
-    const want = alternate ? (i % 2 ? "environment" : "user") : facing;
+    // a double exposure takes the scene with the back camera first, then you with the front
+    const want = double ? "environment" : alternate ? (i % 2 ? "environment" : "user") : facing;
     if (want !== facing) {
-      facing = want;
-      if (!await openCamera()) break;
+      if (!await turnTo(want)) break;
       due = Math.max(due, performance.now() + 800);  // let the new camera adjust its light
     }
-    for (let left = due - performance.now(); left > 0 && !stopped; left = due - performance.now()) {
-      $("count").textContent = Math.ceil(left / 1000);
-      await pause(Math.min(200, left));
-    }
-    $("count").textContent = "";
+    const name = count > 1 && shotLooks.length ? shotLooks[i % shotLooks.length] : look;
+    upcoming = name;
+    await countTo(due);
     if (stopped) break;
-    const blob = await grab();
+    let blob = await grab();
+    if (blob && double) blob = await addFront(blob);
     if (!blob) break;
     if (count === 1) {
       await open(new File([blob], "photo.jpg", { type: "image/jpeg", lastModified: Date.now() }));
+      stopCamera();
       $("message").textContent = "Photo taken. It is below, with your look.";
     } else {
-      const side = facing === "user" ? "F" : "B", label = side + ++taken_[side];
-      waiting.push({ blob, label, number: i + 1, when: Date.now() });
+      const side = double ? "D" : facing === "user" ? "F" : "B", label = side + ++taken_[side];
+      waiting.push({ blob, label, number: i + 1, when: Date.now(), name });
       $("message").textContent = `${label}: photo ${i + 1} of ${count} taken. Keep the screen on.`;
       if (gap >= 8) await finishWaiting();  // time to style it now; otherwise after the last photo
     }
   }
+  upcoming = null;
   await finishWaiting();
   if (cells.length > 1) {
-    const sheet = await jpeg(photoSheet(cells, alternate ? 2 : 0));
+    const sheet = await jpeg(photoSheet(cells, alternate && !double ? 2 : 0, $("sheet").value, $("title").value.trim()));
     if (sheet) download(sheet, `camera-styles-${started}-sheet.jpg`);
     $("message").textContent = sheet ? `${cells.length} photos and a photo sheet saved.` : `${cells.length} photos saved. The sheet was too big to make.`;
   }
   if (lock) lock.release();
   $("shoot").textContent = "Take";
+  quiet = performance.now() + 2000;
   shooting = false;
 }
 
 // a thumbs up held for about half a second takes a photo; lower it before the next one
 function gesture(name) {
-  if (name !== "Thumb_Up") { held = 0; armed = true; return; }
+  const wanted = name === "Thumb_Up" && $("thumb").checked || name === "Open_Palm" && $("palm").checked;
+  if (!wanted) { held = 0; armed = true; return; }
   if (++held >= 3 && armed && !shooting) { armed = false; shoot(); }
 }
 async function loadHands() {
@@ -1815,20 +2131,20 @@ async function loadHands() {
   return GestureRecognizer.createFromOptions(files, { baseOptions: { modelAssetPath: HAND_MODEL }, runningMode: "VIDEO" });
 }
 async function watchHands() {
-  if (!$("thumb").checked) return;
+  if (!$("thumb").checked && !$("palm").checked) return;
   if (!recognizer) {
-    $("message").textContent = "Loading thumbs up (needs internet the first time)…";
+    $("message").textContent = "Loading hand signs (needs internet the first time)…";
     try { recognizer = loadHands(); await recognizer; }
     catch (error) {
-      recognizer = null; $("thumb").checked = false;
-      $("message").textContent = "Thumbs up could not load. Check the internet and try again.";
+      recognizer = null; $("thumb").checked = $("palm").checked = false;
+      $("message").textContent = "Hand signs could not load. Check the internet and try again.";
       return;
     }
-    $("message").textContent = "Thumbs up is ready.";
+    $("message").textContent = "Hand signs are ready.";
   }
 }
 async function lookForThumb() {
-  if ($("thumb").checked && stream && recognizer && !shooting && !document.hidden) {
+  if (($("thumb").checked || $("palm").checked) && stream && recognizer && !shooting && !document.hidden) {
     try {
       const hands = (await recognizer).recognizeForVideo($("live"), performance.now());
       gesture(hands.gestures[0]?.[0]?.categoryName);
@@ -1837,18 +2153,133 @@ async function lookForThumb() {
   setTimeout(lookForThumb, 200);
 }
 lookForThumb();
-$("start").onclick = () => stream ? stopCamera() : startCamera();
-for (const [category, looks] of [["", ["Original"]], ...Object.entries(CATEGORIES)]) {
-  const group = category ? $("shotLook").appendChild(Object.assign(document.createElement("optgroup"), { label: category })) : $("shotLook");
-  for (const name of looks) group.append(new Option(name));
-}
+$("start").onclick = startCamera;
+fillLooks($("shotLook"));
 $("shotLook").value = look;
 $("shotLook").onchange = () => { look = $("shotLook").value; if (!$("editor").hidden) apply(look); };
 $("flip").onclick = () => { facing = facing === "user" ? "environment" : "user"; startCamera(); };
 $("shoot").onclick = shoot;
 $("photos").oninput = $("seconds").oninput = showPlan;
 showPlan();
-$("thumb").onchange = watchHands;
+$("thumb").onchange = $("palm").onchange = watchHands;
+
+// ---------- live preview, more triggers, grid and level ----------
+async function renderPreview() {
+  const video = $("live"), shown = $("preview");
+  const name = upcoming || look;
+  if (!stream || name === "Original" && !adjusted() || document.hidden || !video.videoWidth) { shown.hidden = true; return; }
+  // shortcut: previewed at 360 px wide so heavy looks keep moving; raise on a faster phone
+  const small = document.createElement("canvas");
+  small.width = 360; small.height = Math.round(360 * video.videoHeight / video.videoWidth);
+  small.getContext("2d").drawImage(video, 0, 0, small.width, small.height);
+  const done = styled(small, name);
+  shown.width = small.width; shown.height = small.height;
+  recolour(blended(shown, small, done));
+  shown.style.transform = video.style.transform;
+  shown.hidden = false;
+}
+async function watchPreview() {
+  try { await renderPreview(); } catch (error) { console.warn(error); }
+  setTimeout(watchPreview, 60);
+}
+
+// thumbs up, palm, sound and movement all end here
+let quiet = 0;  // no new trigger until this time, so one clap or step gives one shot
+function trigger() {
+  if (!stream || shooting || performance.now() < quiet) return;
+  quiet = performance.now() + 2000;
+  shoot();
+}
+
+let ears = null;
+async function listen() {
+  if (!$("clap").checked || !stream) {
+    if (ears) { ears.mic.getTracks().forEach(track => track.stop()); ears.audio.close(); ears = null; }
+    return;
+  }
+  if (ears) return;
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!$("clap").checked || !stream || ears) { mic.getTracks().forEach(track => track.stop()); return; }
+    const audio = new AudioContext(), analyser = audio.createAnalyser();
+    audio.createMediaStreamSource(mic).connect(analyser);
+    ears = { mic, audio, analyser, wave: new Float32Array(analyser.fftSize) };
+  } catch (error) {
+    $("clap").checked = false;
+    $("message").textContent = "The microphone did not open. Allow it and try again.";
+  }
+}
+const loud = wave => wave.some(v => Math.abs(v) > 0.5);
+
+// share of a 64 x 48 picture that changed noticeably since the last look
+function changed(now, last) {
+  let count = 0;
+  for (let i = 0; i < now.length; i += 4) if (Math.abs(now[i] + now[i + 1] + now[i + 2] - last[i] - last[i + 1] - last[i + 2]) > 90) count++;
+  return count / (now.length / 4);
+}
+const eye = Object.assign(document.createElement("canvas"), { width: 64, height: 48 }).getContext("2d", { willReadFrequently: true });
+let lastSeen = null;
+function watchSound() {
+  if (ears) {
+    ears.analyser.getFloatTimeDomainData(ears.wave);
+    if (loud(ears.wave)) trigger();
+  }
+  setTimeout(watchSound, 40);
+}
+function watchMotion() {
+  // while a shot is running or just done, forget the picture so the next one starts fresh
+  if ($("motion").checked && stream && !shooting && performance.now() >= quiet && $("live").videoWidth) {
+    eye.drawImage($("live"), 0, 0, 64, 48);
+    const now = eye.getImageData(0, 0, 64, 48).data;
+    if (lastSeen && changed(now, lastSeen) > 0.08) trigger();
+    lastSeen = now;
+  } else lastSeen = null;
+  setTimeout(watchMotion, 200);
+}
+
+let tilt = null;  // degrees the phone leans from upright or sideways; null when lying flat
+function drawGuides() {
+  const video = $("live"), c = $("guides");
+  if (!video.videoWidth) return;
+  c.width = 720; c.height = Math.round(720 * video.videoHeight / video.videoWidth);
+  const g = c.getContext("2d");
+  if ($("grid").checked) {
+    g.fillStyle = "#fff8";
+    for (const part of [1 / 3, 2 / 3]) { g.fillRect(c.width * part - 1, 0, 2, c.height); g.fillRect(0, c.height * part - 1, c.width, 2); }
+  }
+  if ($("level").checked && tilt !== null) {
+    g.translate(c.width / 2, c.height / 2);
+    g.rotate(tilt * Math.PI / 180);
+    g.fillStyle = Math.abs(tilt) < 1.5 ? "#4f4" : "#fc4";
+    g.fillRect(-c.width / 4, -2, c.width / 2, 4);
+  }
+}
+function lean(x, y, z) {
+  if (Math.abs(z) > 8) return null;
+  const degrees = Math.atan2(x, y) * 180 / Math.PI;
+  return ((degrees + 405) % 90) - 45;
+}
+addEventListener("devicemotion", event => {
+  const a = event.accelerationIncludingGravity;
+  if (!$("level").checked || !stream || !a || a.x === null) return;
+  tilt = lean(a.x, a.y, a.z);
+  drawGuides();
+});
+$("live").onplaying = drawGuides;
+$("grid").onchange = $("level").onchange = drawGuides;
+$("clap").onchange = listen;
+$("close").onclick = stopCamera;
+$("gear").onclick = () => $("settings").hidden = !$("settings").hidden;
+watchPreview();
+watchSound();
+watchMotion();
+// the app opens straight into the viewfinder
+if (location.protocol === "https:" && location.hash !== "#test") startCamera();
+
+// offline use and "install": only when served from a web address
+if (location.protocol.startsWith("http") && location.hash !== "#test" && navigator.serviceWorker) {
+  navigator.serviceWorker.register("sw.js").catch(error => console.warn(error));
+}
 
 // self-check: open the page with #test on the end
 if (location.hash === "#test") (async () => {
@@ -1898,6 +2329,42 @@ if (location.hash === "#test") (async () => {
   favourites = before_;
   if (stored === null) localStorage.removeItem("favourites"); else localStorage.setItem("favourites", stored);
   $("category").selectedIndex = 1; showLooks();
+  const open_ = () => ["camera", "edit", "video"].filter(name => !$("tab-" + name).hidden).join();
+  console.assert(open_() === "edit", "a photo opens the Edit tab", open_());
+  showTab("video");
+  console.assert(open_() === "video" && $("tabs").children[2].getAttribute("aria-pressed") === "true", "tabs");
+  showTab("edit");
+  // colour tools
+  {
+    const swatch = changes => {
+      const c = Object.assign(document.createElement("canvas"), { width: 4, height: 4 }), g = c.getContext("2d");
+      g.fillStyle = "rgb(160, 90, 60)"; g.fillRect(0, 0, 4, 4);
+      setAdjust(changes);
+      return [...recolour(c).getContext("2d").getImageData(1, 1, 1, 1).data].slice(0, 3);
+    };
+    const [r, g, b] = swatch();
+    console.assert(r === 160 && g === 90 && b === 60, "resting colours unchanged", r, g, b);
+    const check = (name, changes, wanted) => { const got = swatch(changes); console.assert(wanted(...got), name, ...got); };
+    check("balance", { balM0: 80 }, (R, G, B) => R > r && G === g && B === b);
+    check("temperature", { temp: -80 }, (R, G, B) => R < r && B > b);
+    check("hue-chroma", { hcChroma: -100 }, (R, G, B) => Math.abs(R - G) < 4 && Math.abs(G - B) < 4);
+    check("hue-chroma turn", { hcHue: 180 }, (R, G, B) => B > R);
+    check("hue-saturation", { hsHue: 120 }, (R, G, B) => G === r && B === g && R === b);
+    check("saturation", { sat: 0 }, (R, G, B) => R === G && G === B);
+    check("exposure", { ev: 1 }, (R, G, B) => R > r + 30 && G > g + 20);
+    check("shadows", { shadows: 100 }, (R, G, B) => R > r && B > b);
+    check("brightness", { bright: 40 }, (R, G, B) => R === r + 51 && B === b + 51);
+    check("contrast", { contrast: 60 }, (R, G, B) => R - B > r - b);
+    check("levels", { inHigh: 160 }, (R, G, B) => R === 255 && G > g);
+    check("curves", { cur2: 75 }, (R, G, B) => G > g && B > b);
+    check("invert", { invert: 1 }, (R, G, B) => R === 95 && G === 165 && B === 195);
+    check("linear invert", { linvert: 1 }, (R, G, B) => R > 195 && B > 240);
+    check("value invert", { vinvert: 1 }, (R, G, B) => R === 95 && R > G && G > B);
+    check("bad values ignored", { sat: 900, ev: "x" }, (R, G, B) => R === r && G === g && B === b);
+    for (const name of Object.keys(TOOLS)) { $("tool").value = name; showTool(); console.assert($("sliders").children.length === TOOLS[name].length, "sliders", name); }
+    setAdjust();
+    console.log("colour tools: done");
+  }
   console.log("self-check done");
   const stage = document.createElement("canvas");
   stage.width = 320; stage.height = 180;
@@ -1942,6 +2409,8 @@ if (location.hash === "#test") (async () => {
   let began = performance.now();
   await shoot();
   console.assert(performance.now() - began > 2900 && before.width === 640 && before.height === 480, "timer photo");
+  console.assert($("camera").hidden && !$("editor").hidden, "result shown after one photo");
+  await startCamera();
   const saved = [];
   download = (blob, name) => saved.push({ blob, name });
   $("photos").value = "6"; $("seconds").value = "12"; $("order").value = "alternate";
@@ -1966,6 +2435,7 @@ if (location.hash === "#test") (async () => {
   console.assert(reds.join("") === "FBFBFB", "each photo from the right camera", reds.join(""));
   let shots = 0;
   shoot = () => shots++;
+  $("thumb").checked = true;
   for (const hand of ["Thumb_Up", "Thumb_Up", null, "Thumb_Up", "Thumb_Up", "Thumb_Up", "Thumb_Up", "Thumb_Up", "Thumb_Up", null, "Thumb_Up", "Thumb_Up", "Thumb_Up"]) gesture(hand);
   console.assert(shots === 2, "thumbs up", shots);
   shoot = realShoot; download = realDownload;
@@ -1975,6 +2445,82 @@ if (location.hash === "#test") (async () => {
   paints.forEach(clearInterval);
   navigator.mediaDevices.getUserMedia = realCamera;
   console.log("live camera: done", labels);
+  // live preview, full screen, triggers, grid and level
+  navigator.mediaDevices.getUserMedia = async () => fakes.environment.captureStream(30);
+  const repaint = setInterval(() => { const f = fakes.environment.getContext("2d"); f.fillStyle = "#00c"; f.fillRect(0, 0, 640, 480); f.fillStyle = "#fff"; f.fillRect(Math.random() * 600, 0, 4, 4); }, 40);
+  await startCamera();
+  console.assert(!$("camera").hidden && getComputedStyle($("camera")).position === "fixed", "full screen");
+  look = "Sepia";
+  await renderPreview();
+  const dot = $("preview").getContext("2d").getImageData(180, 135, 1, 1).data;
+  console.assert(!$("preview").hidden && $("preview").width === 360 && dot[0] > dot[1] && dot[1] > dot[2], "live preview", dot[0], dot[1], dot[2]);
+  look = "Original";
+  await renderPreview();
+  console.assert($("preview").hidden, "preview off for Original");
+  $("grid").checked = true; drawGuides();
+  console.assert($("guides").getContext("2d").getImageData(240, 50, 1, 1).data[3] > 0, "grid");
+  console.assert(lean(0, 9.8, 0) === 0 && Math.abs(lean(9.8, 0, 0)) < 0.01 && Math.abs(Math.abs(lean(1.7, 9.66, 0)) - 10) < 0.2 && lean(0, 0, 9.8) === null, "level");
+  console.assert(loud([0, 0.8]) && !loud([0.1, -0.2]), "clap");
+  const dark = new Uint8ClampedArray(400), light = dark.slice().fill(200, 0, 80);
+  console.assert(changed(dark, dark) === 0 && changed(light, dark) === 0.2, "motion");
+  let fired = 0;
+  shoot = () => fired++;
+  quiet = 0; trigger(); trigger();
+  console.assert(fired === 1, "one shot per trigger", fired);
+  $("palm").checked = true; $("thumb").checked = false; armed = true; held = 0;
+  for (const hand of ["Thumb_Up", "Thumb_Up", "Thumb_Up", "Open_Palm", "Open_Palm", "Open_Palm"]) gesture(hand);
+  console.assert(fired === 2, "palm on, thumb off", fired);
+  shoot = realShoot;
+  $("palm").checked = $("grid").checked = false;
+  stopCamera();
+  clearInterval(repaint);
+  navigator.mediaDevices.getUserMedia = realCamera;
+  console.log("shooting features: done");
+  // recipes, look per shot, double exposure, sheet designs
+  {
+  const solid = colour_ => { const c = Object.assign(document.createElement("canvas"), { width: 40, height: 30 }), g = c.getContext("2d"); g.fillStyle = colour_; g.fillRect(0, 0, 40, 30); return c; };
+  const pixel = c => c.getContext("2d").getImageData(20, 15, 1, 1).data;
+  const glow = pixel(doubled(solid("#800000"), solid("#000080"), "glow")), even = pixel(doubled(solid("#800000"), solid("#000080"), "even"));
+  console.assert(glow[0] === 128 && glow[2] > 90 && Math.abs(even[0] - 64) < 3 && Math.abs(even[2] - 64) < 3, "double exposure", glow[0], glow[2], even[0], even[2]);
+  const cells_ = ["F1", "B1", "F2", "B2", "F3", "B3"].map(label => ({ picture: solid("#369"), label }));
+  const plainSheet = photoSheet(cells_, 2), filmSheet = photoSheet(cells_, 2, "film", "My Name"), contact = photoSheet(cells_, 2, "contact");
+  console.assert(filmSheet.width > plainSheet.width && filmSheet.height > plainSheet.height && contact.width > contact.height, "sheet designs");
+  const keptRecipes = localStorage.getItem("recipes"), realPrompt = window.prompt, realConfirm = window.confirm;
+  recipes = {};
+  window.prompt = () => "Test"; window.confirm = () => true;
+  look = "Neon"; shotLooks = ["Sepia", "Neon"]; $("strength").value = 60; $("photos").value = "4"; $("border").value = "Polaroid";
+  saveRecipe();
+  look = "Original"; shotLooks = []; $("strength").value = 100; $("photos").value = "1"; $("border").value = "None";
+  useRecipe("Test");
+  console.assert(look === "Neon" && shotLooks.join() === "Sepia,Neon" && $("strength").value === "60" && $("photos").value === "4" && $("border").value === "Polaroid" && JSON.parse(localStorage.getItem("recipes")).Test, "recipe");
+  $("recipe").value = "Test"; $("dropRecipe").click();
+  console.assert(!recipes.Test, "recipe deleted");
+  window.prompt = realPrompt; window.confirm = realConfirm;
+  if (keptRecipes === null) localStorage.removeItem("recipes"); else localStorage.setItem("recipes", keptRecipes);
+  // a two-shot sequence with a look each, then one double exposure
+  navigator.mediaDevices.getUserMedia = async wanted => fakes[wanted.video.facingMode].captureStream(30);
+  const again = [["user", "#c00"], ["environment", "#00c"]].map(([side, colour_]) => setInterval(() => { const f = fakes[side].getContext("2d"); f.fillStyle = colour_; f.fillRect(0, 0, 640, 480); f.fillStyle = "#fff"; f.fillRect(Math.random() * 600, 0, 4, 4); }, 40));
+  const out = [];
+  download = (blob, name) => out.push({ blob, name });
+  $("strength").value = 100; $("border").value = "None"; look = "Original"; shotLooks = ["Sepia", "Original"];
+  $("photos").value = "2"; $("seconds").value = "2"; $("order").value = "same"; $("blend").value = "off";
+  facing = "environment";
+  await startCamera();
+  await shoot();
+  const probe = async blob => { const g = document.createElement("canvas").getContext("2d"); g.drawImage(await createImageBitmap(blob), 0, 0); return g.getImageData(320, 240, 1, 1).data; };
+  const first = await probe(out[0].blob), second = await probe(out[1].blob);
+  console.assert(out.length === 3 && first[0] > first[2] && second[2] > 150 && second[0] < 60, "a look per shot", out.length, first[0], first[2], second[0], second[2]);
+  out.length = 0; shotLooks = [];
+  $("photos").value = "1"; $("seconds").value = "0"; $("blend").value = "even";
+  await shoot();
+  const both = before.getContext("2d").getImageData(320, 240, 1, 1).data;
+  console.assert(both[0] > 60 && both[2] > 60 && $("camera").hidden, "double shot", both[0], both[2]);
+  $("blend").value = "off"; $("photos").value = "1"; $("seconds").value = "3";
+  download = realDownload;
+  again.forEach(clearInterval);
+  navigator.mediaDevices.getUserMedia = realCamera;
+  console.log("art features: done");
+  }
 })();
 </script>
 </body>
