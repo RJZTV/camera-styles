@@ -60,6 +60,11 @@
   #shoot.rec { box-shadow: 0 0 0 4px #e22, 0 0 0 7px #333; }
   #galleryGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .tile { position: relative; }
+  .tile.picked img { outline: 4px solid #e9b44c; outline-offset: -4px; }
+  #undoBar { position: fixed; z-index: 40; left: 10px; right: 10px; bottom: 14px; padding: 10px 14px; border-radius: 10px; background: #222; border: 1px solid #888; display: flex; justify-content: space-between; align-items: center; }
+  #undoBar[hidden] { display: none; }
+  #collagePreview { display: block; width: 100%; margin: 8px 0; }
+  #collageBox > * { margin: 4px 4px 4px 0; }
   .tile img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
   .tile button { position: absolute; top: 2px; right: 2px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 50%; background: #000b; }
   #designer label { display: block; margin: 4px 0; }
@@ -109,6 +114,7 @@
   <div id="rollGrid"></div>
   <p><button id="rollSave" type="button">Save all</button> <button id="rollShare" type="button">Share all</button> <button id="rollNew" type="button">New roll</button> <button id="rollBack" type="button">Back</button></p>
 </div>
+<div id="undoBar" hidden>Photo removed. <button id="undoBtn" type="button">Undo</button></div>
 <div id="camera" hidden>
   <div id="plate" class="leather">
     <button id="close" type="button" aria-label="Close camera">✕</button>
@@ -122,7 +128,7 @@
     <canvas id="aids"></canvas>
     <canvas id="guides"></canvas>
     <canvas id="histo" width="96" height="40" hidden></canvas>
-    <div id="tools"><button id="modeBtn" type="button">📷 PHOTO</button><button id="timerBtn" type="button">⏱ 3s</button><button id="nightBtn" type="button" aria-pressed="false">🌙 NIGHT</button><button id="panoBtn" type="button" aria-pressed="false">🌄 PANO</button></div>
+    <div id="tools"><button id="modeBtn" type="button">📷 PHOTO</button><button id="timerBtn" type="button">⏱ 3s</button><button id="nightBtn" type="button" aria-pressed="false">🌙 NIGHT</button><button id="panoBtn" type="button" aria-pressed="false">🌄 PANO</button><button id="silentBtn" type="button" aria-pressed="false">🔔 SOUND</button></div>
     <div id="frame"></div>
     <div id="focus" hidden></div>
     <div id="zoomRead" hidden></div>
@@ -150,12 +156,15 @@
     <label><input id="thumb" type="checkbox"> Thumbs up</label> <label><input id="palm" type="checkbox"> Open palm</label>
     <label><input id="clap" type="checkbox"> Clap</label> <label><input id="motion" type="checkbox"> Movement</label></p>
     <p><label><input id="clack" type="checkbox" checked> Shutter sound</label></p>
+    <p><label><input id="mirror" type="checkbox"> Save selfies mirrored, as the screen shows them</label></p>
+    <p><label><input id="trails" type="checkbox"> Star trails: stack the photos and keep the brightest points</label></p>
     <p><label><input id="selfieLight" type="checkbox"> Selfie light</label> <label><input id="showHisto" type="checkbox"> Histogram</label> <label><input id="showPeak" type="checkbox"> Focus peaking</label></p>
     <p><label>Shape <select id="shape"><option value="full">Full frame</option><option value="square">Square 1:1</option><option value="4:5">4:5</option><option value="16:9">16:9</option><option value="3:2">3:2</option><option value="polaroid">Polaroid</option></select></label>
       <label>Film roll <select id="roll"><option value="0">Off</option><option value="24">24 frames</option><option value="36">36 frames</option></select></label></p>
     <p id="light">Light:
       <span id="expoBox" hidden><label>Exposure <input id="expo" type="range" min="-2" max="2" step="0.1" value="0"> <b id="expoRead">0</b></label></span>
       <span id="wbBox" hidden><label>White balance <select id="wb"><option value="0">Auto</option><option value="3000">Tungsten</option><option value="4200">Fluorescent</option><option value="5500">Daylight</option><option value="6500">Cloudy</option></select></label></span>
+      <span id="focusBox" hidden><label>Focus <input id="focusSlider" type="range" min="0" max="1" step="0.01" value="0"> <b id="focusRead"></b></label> <button id="focusAuto" type="button">Auto</button></span>
       <span id="lightNone">this phone's browser offers no light controls.</span></p>
     <p><label><input id="grid" type="checkbox"> Grid</label> <label><input id="level" type="checkbox"> Level</label></p>
   </div>
@@ -176,7 +185,17 @@
 </div>
 <section id="tab-gallery" hidden>
   <p id="galleryInfo"></p>
+  <p><button id="pickBtn" type="button">Select photos for a collage</button></p>
+  <div id="collageBox" hidden>
+    <label>Design <select id="collageStyle"></select></label>
+    <label>Looks <select id="collageLook"><option value="own">Each photo's own look</option><option value="current">The current look</option></select></label>
+    <input id="collageTitle" type="text" maxlength="40" placeholder="Title (optional)">
+    <button id="collageMake" type="button">Make collage (0)</button>
+  </div>
+  <img id="collagePreview" alt="Your collage" hidden>
+  <p id="collageActions" hidden><button id="collageSave" type="button">Save collage</button> <button id="collageShare" type="button">Share collage</button></p>
   <div id="galleryGrid"></div>
+  <p id="backupRow">Backup: <button id="backupSave" type="button">Save backup file</button> <label class="file">Load backup file <input id="backupLoad" type="file" accept=".json,application/json"></label></p>
 </section>
 <section id="tab-video" hidden>
   <p>Hold the phone still (lean it on something), record a video, then pick it here.</p>
@@ -201,6 +220,8 @@
   </details>
   <label>Border <select id="border"><option>None</option><option>White</option><option>Black</option><option>Polaroid</option><option>Film strip</option></select></label>
   <label><input id="stamp" type="checkbox"> Date stamp</label>
+  <label>Caption <input id="captionText" type="text" maxlength="60" placeholder="Your words"></label>
+  <label>Caption style <select id="captionStyle"><option value="none">None</option><option value="title">Title across the top</option><option value="corner">Handwritten corner</option><option value="film">Film edge print</option></select></label>
   <label>Before and after <input id="split" type="range" min="0" max="100" value="0"></label>
   <label>Category <select id="category"></select></label>
   <button id="star" type="button">☆ Add to favourites</button>
@@ -1784,6 +1805,8 @@ function framed(photo, canvas, when = taken) {
     g.font = `${Math.round(top * 0.22)}px monospace`;
     for (const [text, x] of [["CAMERA STYLES 400", 0.08], ["▸ 24A", 0.72]]) g.fillText(text, canvas.width * x, canvas.height - bottom * 0.08);
   }
+  const words = $("captionText").value.trim(), kind = $("captionStyle").value;
+  if (kind !== "none" && (words || kind === "film")) drawCaption(g, words, kind, side, top, w, h, short);
   if ($("stamp").checked) {
     const d = new Date(when), two = n => String(n).padStart(2, "0"), size = Math.round(short * 0.05);
     g.save();
@@ -1872,7 +1895,7 @@ if (!favourites.length) $("category").selectedIndex = 1;
 $("category").onchange = showLooks;
 showLooks();
 for (const input of document.querySelectorAll('input[accept="image/*"]')) input.onchange = () => { open(input.files[0]); input.value = ""; };
-$("split").oninput = $("border").onchange = $("stamp").onchange = draw;
+$("split").oninput = $("border").onchange = $("stamp").onchange = $("captionText").oninput = $("captionStyle").onchange = draw;
 $("strength").oninput = () => { $("percent").textContent = $("strength").value + "%"; draw(); };
 function download(blob, name) {
   const a = document.createElement("a");
@@ -2149,7 +2172,9 @@ function grab() {
   const frame = document.createElement("canvas");
   const vw = $("live").videoWidth, vh = $("live").videoHeight, { w, h } = cropBox(vw, vh, digital, shapeRatio());
   frame.width = w; frame.height = h;
-  frame.getContext("2d").drawImage($("live"), (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
+  const fg = frame.getContext("2d");
+  if (mirrorNow()) { fg.translate(w, 0); fg.scale(-1, 1); }
+  fg.drawImage($("live"), (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
   return new Promise(done => frame.toBlob(done, "image/jpeg", 0.92));
 }
 
@@ -2278,6 +2303,9 @@ async function shoot() {
       keepLast(blob, picture);
       bumpFrames();
       $("message").textContent = "Saved to your downloads. Tap the small picture to edit it.";
+    } else if ($("trails").checked) {
+      await addTrail(blob);
+      $("message").textContent = `Star trails: ${i + 1} of ${count} stacked. Keep the phone still.`;
     } else {
       const side = double ? "D" : facing === "user" ? "F" : "B", label = side + ++taken_[side];
       waiting.push({ blob, label, number: i + 1, when: Date.now(), name });
@@ -2287,6 +2315,7 @@ async function shoot() {
   }
   upcoming = null;
   await finishWaiting();
+  await finishTrail(started);
   if (cells.length > 1) {
     const sheet = await jpeg(photoSheet(cells, alternate && !double ? 2 : 0, $("sheet").value, $("title").value.trim()));
     if (sheet) download(sheet, `camera-styles-${started}-sheet.jpg`);
@@ -2395,10 +2424,11 @@ $("rollNew").onclick = () => {
 
 // light controls, only where this phone offers them
 function showLight() {
-  const e = caps.exposureCompensation, modes = caps.whiteBalanceMode || [], t = caps.colorTemperature;
-  const canWB = modes.includes("manual") && !!t;
-  $("expoBox").hidden = !e; $("wbBox").hidden = !canWB; $("lightNone").hidden = !!(e || canWB);
+  const e = caps.exposureCompensation, modes = caps.whiteBalanceMode || [], t = caps.colorTemperature, f = caps.focusDistance;
+  const canWB = modes.includes("manual") && !!t, canFocus = !!f && (caps.focusMode || []).includes("manual");
+  $("expoBox").hidden = !e; $("wbBox").hidden = !canWB; $("focusBox").hidden = !canFocus; $("lightNone").hidden = !!(e || canWB || canFocus);
   if (e) { $("expo").min = e.min; $("expo").max = e.max; $("expo").step = e.step || 0.1; $("expo").value = 0; $("expoRead").textContent = "0"; }
+  if (canFocus) { $("focusSlider").min = f.min; $("focusSlider").max = f.max; $("focusSlider").step = f.step || 0.01; $("focusSlider").value = f.min; $("focusRead").textContent = "auto"; }
   $("wb").value = "0";
 }
 $("expo").oninput = () => { $("expoRead").textContent = (+$("expo").value > 0 ? "+" : "") + (+$("expo").value).toFixed(1); constrain({ exposureCompensation: +$("expo").value }); };
@@ -2470,7 +2500,9 @@ function liveFrame(target, width) {
   if (!stream || !video.videoWidth) return;
   const { w, h } = cropBox(video.videoWidth, video.videoHeight, digital, shapeRatio()), sh = Math.round(width * h / w);
   const small = document.createElement("canvas"); small.width = width; small.height = sh;
-  small.getContext("2d").drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, 0, 0, width, sh);
+  const lg = small.getContext("2d");
+  if (mirrorNow()) { lg.translate(width, 0); lg.scale(-1, 1); }
+  lg.drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, 0, 0, width, sh);
   if (look === "Original" && !adjusted()) { if (target.width !== width) { target.width = width; target.height = sh; } target.getContext("2d").drawImage(small, 0, 0); return; }
   const done = styled(small, look), copy = document.createElement("canvas");
   copy.width = width; copy.height = sh;
@@ -2541,6 +2573,8 @@ function showPlate() {
   $("lcdLook").textContent = look;
   $("lcdPlan").textContent = `${count} ${count === 1 ? "PHOTO" : "PHOTOS"} · ${+gap.toFixed(1)}s` +
     ($("blend").value !== "off" ? " · DBL" : $("order").value === "alternate" ? " · F/B" : "");
+  $("silentBtn").textContent = $("clack").checked ? "🔔 SOUND" : "🔇 SILENT";
+  $("silentBtn").setAttribute("aria-pressed", String(!$("clack").checked));
   if (panoRunning) $("lcdPlan").textContent = "PANO · " + panoCount;
   if (recorder) $("lcdPlan").textContent = "● REC " + String(Math.floor((performance.now() - recStarted) / 60000)).padStart(2, "0") + ":" + String(Math.floor((performance.now() - recStarted) / 1000) % 60).padStart(2, "0");
   $("timerBtn").textContent = "⏱ " + (count > 1 ? "—" : +$("seconds").value ? +$("seconds").value + "s" : "off");
@@ -2564,8 +2598,8 @@ $("dialNext").onclick = () => turnDial(1);
 function shutter() {
   $("blink").classList.add("on");
   setTimeout(() => $("blink").classList.remove("on"), 120);
+  if (!$("clack").checked) return;  // silent: only the black flash
   try { navigator.vibrate(25); } catch (error) { /* no buzz on this phone */ }
-  if (!$("clack").checked) return;
   try {
     sound = sound || new AudioContext();
     sound.resume();
@@ -2862,7 +2896,9 @@ function grabCanvas(maxSide, useShape = true) {
   const video = $("live"), vw = video.videoWidth, vh = video.videoHeight, { w, h } = cropBox(vw, vh, digital, useShape ? shapeRatio() : 0);
   const k = Math.min(1, maxSide / Math.max(w, h)), c = document.createElement("canvas");
   c.width = Math.round(w * k); c.height = Math.round(h * k);
-  c.getContext("2d").drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, c.width, c.height);
+  const cg = c.getContext("2d");
+  if (useShape && mirrorNow()) { cg.translate(c.width, 0); cg.scale(-1, 1); }  // the panorama is never flipped: it follows the sweep
+  cg.drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, c.width, c.height);
   return c;
 }
 
@@ -2987,9 +3023,9 @@ async function panorama() {
     for (let i = 0; i < gray.length; i++) gray[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
     return { gray, w: s.width, h: s.height };
   };
-  let last = null, x = 0, y = 0;
+  let last = null, x = 0, y = 0, lastAt = performance.now();
   try {
-    while (!panoStop && stream && frames.length < 14) {
+    while (!panoStop && stream && frames.length < 14 && performance.now() - lastAt < 10000) {  // gives up after 10 s without movement
       const c = grabCanvas(1600, false), now = small(c);
       if (!last) { frames.push(c); places.push({ x, y }); last = now; shutter(); }
       else {
@@ -2998,6 +3034,7 @@ async function panorama() {
           x += best.dx; y += best.dy; frames.push(c); places.push({ x, y }); last = now; shutter();
         }
       }
+      if (frames.length !== panoCount) lastAt = performance.now();
       panoCount = frames.length;
       $("message").textContent = `Panorama: ${frames.length} pictures. Sweep slowly to one side. Tap the shutter to finish.`;
       await pause(120);
@@ -3013,12 +3050,167 @@ async function panorama() {
   bumpFrames();
   $("message").textContent = `Panorama saved: ${frames.length} pictures joined.`;
 }
+$("silentBtn").onclick = () => { $("clack").checked = !$("clack").checked; $("clack").dispatchEvent(new Event("change", { bubbles: true })); showPlate(); };
 $("nightBtn").onclick = () => { nightMode = !nightMode; $("nightBtn").setAttribute("aria-pressed", String(nightMode)); };
-$("panoBtn").onclick = () => { if (panoRunning) return; panoMode = !panoMode; $("panoBtn").setAttribute("aria-pressed", String(panoMode)); };
+$("panoBtn").onclick = () => {
+  if (panoRunning) panoStop = true;  // pressed while sweeping: finish the picture and switch off
+  panoMode = panoRunning ? false : !panoMode;
+  $("panoBtn").setAttribute("aria-pressed", String(panoMode));
+};
+
+// ---------- manual focus, star trails, collages, captions ----------
+$("focusSlider").oninput = () => {
+  $("focusRead").textContent = (+$("focusSlider").value).toFixed(2) + " m";
+  constrain({ focusMode: "manual", focusDistance: +$("focusSlider").value });
+};
+$("focusAuto").onclick = () => constrain({ focusMode: "continuous" });
+
+// star trails: each photo is laid over the last, keeping only the brighter pixels, so moving lights become lines
+var trailCanvas = null;
+async function addTrail(blob) {
+  const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
+  const k = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));
+  if (!trailCanvas) {
+    trailCanvas = Object.assign(document.createElement("canvas"), { width: Math.round(bitmap.width * k), height: Math.round(bitmap.height * k) });
+    const g = trailCanvas.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, trailCanvas.width, trailCanvas.height);
+  }
+  const g = trailCanvas.getContext("2d");
+  g.globalCompositeOperation = "lighten";
+  g.drawImage(bitmap, 0, 0, trailCanvas.width, trailCanvas.height);
+  g.globalCompositeOperation = "source-over";
+  bitmap.close();
+}
+async function finishTrail(started) {
+  if (!trailCanvas) return;
+  const blob = await jpeg(trailCanvas);
+  trailCanvas = null;
+  const picture = await finishShot(blob, Date.now(), look);
+  store(await jpeg(picture), `camera-styles-${started}-startrails.jpg`);
+  keepLast(blob, picture);
+  bumpFrames();
+  $("message").textContent = "Star trails saved.";
+}
+
+// captions: words drawn on the photo
+function drawCaption(g, text, style, x, y, w, h, short) {
+  g.save();
+  g.shadowColor = "#000c"; g.shadowBlur = short * 0.012;
+  if (style === "title") {
+    g.font = `600 ${short * 0.09}px Georgia, serif`; g.textAlign = "center"; g.fillStyle = "#fff";
+    g.fillText(text, x + w / 2, y + h * 0.14, w * 0.9);
+  } else if (style === "corner") {
+    const size = short * 0.05;
+    g.font = `italic ${size}px Georgia, serif`; g.textAlign = "left"; g.fillStyle = "#fff";
+    g.fillText(text, x + size, y + h - size, w - 2 * size);
+  } else {  // the orange print along the edge of a film negative
+    const size = short * 0.03;
+    g.font = `${size}px monospace`; g.textAlign = "left"; g.fillStyle = "#e0a030";
+    g.fillText(`${text || "CAMERA STYLES 400"}   ▸ ${frames % 36 + 1}A`, x + size, y + h - size * 0.7, w - 2 * size);
+  }
+  g.restore();
+}
+
+// collages from the gallery
+var picking = false, picked = new Map(), collageBlob = null, collageLink = null;
+$("collageStyle").innerHTML = $("sheet").innerHTML;
+function showPicked() { $("collageMake").textContent = `Make collage (${picked.size})`; }
+function pick(tile, value) {
+  if (picked.has(tile)) { picked.delete(tile); tile.classList.remove("picked"); }
+  else if (picked.size < 12) { picked.set(tile, value); tile.classList.add("picked"); }
+  showPicked();
+}
+$("pickBtn").onclick = () => {
+  picking = !picking; picked.clear();
+  for (const tile of $("galleryGrid").children) tile.classList.remove("picked");
+  $("collageBox").hidden = !picking;
+  $("pickBtn").textContent = picking ? "Stop selecting" : "Select photos for a collage";
+  showPicked();
+};
+$("collageMake").onclick = async () => {
+  const items = [...picked.values()];
+  if (items.length < 2) { $("message").textContent = "Select at least two photos."; return; }
+  $("message").textContent = "Making your collage…";
+  await pause(30);
+  try {
+    const cells = [], cw = 600;
+    let ch = 0;
+    for (const value of items) {
+      const name = $("collageLook").value === "own" && NAMES.includes(value.look) ? value.look : look;
+      const bitmap = await createImageBitmap(value.raw, { imageOrientation: "from-image" }), k = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+      const c = Object.assign(document.createElement("canvas"), { width: Math.round(bitmap.width * k), height: Math.round(bitmap.height * k) });
+      c.getContext("2d").drawImage(bitmap, 0, 0, c.width, c.height); bitmap.close();
+      const done = styled(c, name);
+      ch = ch || Math.round(cw * c.height / c.width);
+      const cell = Object.assign(document.createElement("canvas"), { width: cw, height: ch }), s = Math.max(cw / c.width, ch / c.height);
+      cell.getContext("2d").drawImage(done, (cw - c.width * s) / 2, (ch - c.height * s) / 2, c.width * s, c.height * s);
+      cells.push({ picture: cell, label: name });
+    }
+    collageBlob = await jpeg(photoSheet(cells, 0, $("collageStyle").value, $("collageTitle").value.trim()));
+    if (collageLink) URL.revokeObjectURL(collageLink);
+    collageLink = URL.createObjectURL(collageBlob);
+    $("collagePreview").src = collageLink; $("collagePreview").hidden = false; $("collageActions").hidden = false;
+    $("message").textContent = "Your collage is ready below.";
+  } catch (error) { console.warn(error); $("message").textContent = "The collage could not be made."; }
+};
+$("collageSave").onclick = () => { if (collageBlob) { download(collageBlob, `camera-styles-collage-${Date.now()}.jpg`); $("message").textContent = "Collage saved to your downloads."; } };
+$("collageShare").onclick = () => { if (collageBlob) shareFiles([new File([collageBlob], "collage.jpg", { type: "image/jpeg" })]); };
+
+// ---------- backup file, selfie mirror, undo ----------
+const BACKUP_KEYS = ["settings", "customLooks", "favourites", "recipes", "frames"];
+function backupData() {
+  const keys = {};
+  for (const key of BACKUP_KEYS) { try { const v = localStorage.getItem(key); if (v !== null) keys[key] = v; } catch (error) { /* skipped */ } }
+  return { app: "camera-styles", made: new Date().toISOString(), keys };
+}
+// puts a backup back; only the known keys, only text, anything else is ignored
+function restoreBackup(data, reload = true) {
+  if (!data || data.app !== "camera-styles" || typeof data.keys !== "object" || !data.keys) return -1;
+  let n = 0;
+  for (const key of BACKUP_KEYS) {
+    if (typeof data.keys[key] !== "string") continue;
+    try { JSON.parse(data.keys[key]); } catch (error) { if (key !== "frames") continue; }
+    try { localStorage.setItem(key, data.keys[key]); n++; } catch (error) { /* full */ }
+  }
+  if (n && reload) location.reload();
+  return n;
+}
+$("backupSave").onclick = () => {
+  download(new Blob([JSON.stringify(backupData(), null, 1)], { type: "application/json" }), `camera-styles-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  $("message").textContent = "Backup saved to your downloads. Photos are not in it.";
+};
+$("backupLoad").onchange = async () => {
+  const file = $("backupLoad").files[0];
+  $("backupLoad").value = "";
+  if (!file) return;
+  let data = null;
+  try { data = JSON.parse(await file.text()); } catch (error) { data = null; }
+  const n = restoreBackup(data);
+  if (n < 0) $("message").textContent = "That is not a Camera Styles backup file.";
+  else if (!n) $("message").textContent = "The backup had nothing to restore.";
+};
+
+// selfies saved the way the screen shows them, or the other way round
+const mirrorNow = () => facing === "user" && $("mirror").checked;
+
+// undo for the gallery ✕
+var lastDeleted = null, undoTimer = 0;
+function showUndo(entry) {
+  lastDeleted = entry;
+  $("undoBar").hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { lastDeleted = null; $("undoBar").hidden = true; }, 8000);
+}
+$("undoBtn").onclick = async () => {
+  const entry = lastDeleted;
+  lastDeleted = null; $("undoBar").hidden = true; clearTimeout(undoTimer);
+  if (!entry) return;
+  try { await idbDo("gallery", "readwrite", s => s.put(entry.value, entry.key)); } catch (error) { $("message").textContent = "The photo could not be brought back."; return; }
+  loadGallery();
+};
 
 // ---------- keeping things: settings, the roll and the gallery survive closing the app ----------
 var persist = location.hash !== "#test", rollLost = false;  // the self-check turns this on only for its own tests
-const SAVED = ["strength", "border", "stamp", "photos", "seconds", "order", "blend", "sheet", "title", "shape", "roll", "selfieLight", "showHisto", "showPeak", "clack", "grid", "level"];
+const SAVED = ["mirror", "captionText", "captionStyle", "trails", "strength", "border", "stamp", "photos", "seconds", "order", "blend", "sheet", "title", "shape", "roll", "selfieLight", "showHisto", "showPeak", "clack", "grid", "level"];
 function saveSettings() {
   if (!persist) return;
   const all = { look };
@@ -3104,18 +3296,23 @@ async function loadGallery() {
   let items = [];
   try { items = await idbEntries("gallery"); } catch (error) { /* shows as empty */ }
   for (const link of galleryLinks) URL.revokeObjectURL(link);
-  galleryLinks = [];
+  galleryLinks = []; picked.clear(); showPicked();
   $("galleryInfo").textContent = items.length ? `${items.length} photos (the newest ${GALLERY_MAX} are kept). Tap one to try a different look on it.` : "No photos yet. Photos you take with the camera appear here.";
   $("galleryGrid").replaceChildren(...items.reverse().map(({ key, value }) => {
     const tile = Object.assign(document.createElement("div"), { className: "tile" }), img = new Image(), x = document.createElement("button");
     img.src = URL.createObjectURL(value.thumb); galleryLinks.push(img.src);
     img.alt = value.look;
-    img.onclick = () => open(new File([value.raw], "photo.jpg", { type: "image/jpeg", lastModified: value.when }));
+    img.onclick = async () => {
+      if (picking) { pick(tile, value); return; }
+      await open(new File([value.raw], "photo.jpg", { type: "image/jpeg", lastModified: value.when }));
+      $("split").value = 50; draw();  // opens half original, half look; drag Before and after to compare
+      $("message").textContent = "Drag Before and after to compare with the original.";
+    };
     x.textContent = "✕"; x.type = "button"; x.setAttribute("aria-label", "Delete photo");
     x.onclick = async () => {
-      if (!confirm("Delete this photo from the gallery? Copies saved in your downloads stay.")) return;
-      try { await idbDelete("gallery", key); } catch (error) { /* it stays */ }
+      try { await idbDelete("gallery", key); } catch (error) { return; }  // it stays
       loadGallery();
+      showUndo({ key, value });
     };
     tile.append(img, x);
     return tile;
@@ -3734,6 +3931,137 @@ if (location.hash === "#test") (async () => {
     navigator.mediaDevices.getUserMedia = realGet;
     setCameraLook("Original");
     console.log("burst, night, panorama, focus: done");
+  }
+  // silent button
+  {
+    let buzzed = 0; navigator.vibrate = () => { buzzed++; return true; };
+    $("clack").checked = true; sound = null; showPlate();
+    console.assert(/SOUND/.test($("silentBtn").textContent) && $("silentBtn").getAttribute("aria-pressed") === "false", "sound on label");
+    shutter();
+    console.assert(buzzed === 1 && sound, "click and buzz when sound is on", buzzed);
+    $("silentBtn").click(); sound = null; buzzed = 0;
+    console.assert(!$("clack").checked && /SILENT/.test($("silentBtn").textContent) && $("silentBtn").getAttribute("aria-pressed") === "true", "silent label");
+    shutter();
+    console.assert(buzzed === 0 && sound === null && $("blink").classList.contains("on"), "no click, no buzz when silent", buzzed);
+    $("silentBtn").click();
+    console.assert($("clack").checked, "sound back on");
+    console.log("silent: done");
+  }
+  // pano button can always be switched off
+  {
+    const cam = document.createElement("canvas"); cam.width = 640; cam.height = 480;
+    const paint_ = setInterval(() => { const f = cam.getContext("2d"); f.fillStyle = "#468"; f.fillRect(0, 0, 640, 480); }, 40);
+    const realGet = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = async () => cam.captureStream(30);
+    await startCamera(); await pause(300);
+    $("panoBtn").click();
+    console.assert(panoMode, "pano on");
+    $("panoBtn").click();
+    console.assert(!panoMode && $("panoBtn").getAttribute("aria-pressed") === "false", "pano off by tapping again");
+    $("panoBtn").click();
+    const run = shoot(); await pause(600);
+    console.assert(panoRunning, "pano running");
+    $("panoBtn").click();   // while it is running: finish and switch off
+    await run;
+    console.assert(!panoRunning && !panoMode && $("panoBtn").getAttribute("aria-pressed") === "false", "button stops a running pano and switches off");
+    stopCamera(); clearInterval(paint_);
+    navigator.mediaDevices.getUserMedia = realGet;
+    console.log("pano button: done");
+  }
+  // focus, trails, captions, collage
+  {
+    // manual focus offered only where the phone allows it
+    const calls = [], realConstrain = constrain; constrain = async change => { calls.push(change); return true; };
+    caps = {}; showLight();
+    console.assert($("focusBox").hidden && !$("lightNone").hidden, "no focus slider without support");
+    caps = { focusMode: ["continuous", "manual"], focusDistance: { min: 0.1, max: 5, step: 0.05 } }; showLight();
+    console.assert(!$("focusBox").hidden && $("lightNone").hidden && $("focusSlider").min === "0.1", "focus slider shown");
+    $("focusSlider").value = "0.5"; $("focusSlider").oninput();
+    console.assert(calls.at(-1).focusMode === "manual" && calls.at(-1).focusDistance === 0.5 && $("focusRead").textContent === "0.50 m", "manual focus sent");
+    $("focusAuto").click();
+    console.assert(calls.at(-1).focusMode === "continuous", "back to auto focus");
+    constrain = realConstrain; caps = {}; showLight();
+    // captions
+    const plain = Object.assign(document.createElement("canvas"), { width: 400, height: 300 }), pg = plain.getContext("2d");
+    pg.fillStyle = "#000"; pg.fillRect(0, 0, 400, 300);
+    const bright = c => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) n++; return n; };
+    $("border").value = "None"; $("stamp").checked = false; $("captionStyle").value = "none"; $("captionText").value = "Hello";
+    const base = bright(framed(plain, document.createElement("canvas")));
+    for (const style of ["title", "corner", "film"]) { $("captionStyle").value = style; console.assert(bright(framed(plain, document.createElement("canvas"))) > base + 20, "caption drawn: " + style); }
+    $("captionStyle").value = "none"; $("captionText").value = "";
+    // star trails
+    const dot = async x => { const c = Object.assign(document.createElement("canvas"), { width: 200, height: 100 }), g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 200, 100); g.fillStyle = "#fff"; g.fillRect(x, 50, 6, 6); return jpeg(c); };
+    trailCanvas = null; for (const x of [20, 90, 160]) await addTrail(await dot(x));
+    const t = trailCanvas.getContext("2d"), lit = x => t.getImageData(x + 3, 53, 1, 1).data[0] > 150;
+    console.assert(lit(20) && lit(90) && lit(160) && !t.getImageData(60, 10, 1, 1).data[0], "all three dots kept");
+    trailCanvas = null;
+    const cam = document.createElement("canvas"); cam.width = 640; cam.height = 480;
+    let step = 0; const paint_ = setInterval(() => { const f = cam.getContext("2d"); f.fillStyle = "#001"; f.fillRect(0, 0, 640, 480); f.fillStyle = "#fff"; f.fillRect(40 + (step++ % 30) * 18, 200, 8, 8); }, 100);
+    const realGet = navigator.mediaDevices.getUserMedia, realDownload5 = download;
+    navigator.mediaDevices.getUserMedia = async () => cam.captureStream(30);
+    await startCamera(); await pause(300);
+    const saved = []; download = (blob, name) => saved.push({ blob, name });
+    setCameraLook("Original"); $("roll").value = "0"; $("photos").value = "3"; $("seconds").value = "2"; $("trails").checked = true; $("blend").value = "off"; $("shape").value = "full";
+    await shoot();
+    console.assert(saved.length === 1 && /startrails/.test(saved[0].name) && !trailCanvas, "star trails saved as one picture", saved.map(s => s.name).join());
+    $("trails").checked = false; $("photos").value = "1"; $("seconds").value = "1";
+    download = realDownload5; stopCamera(); clearInterval(paint_);
+    navigator.mediaDevices.getUserMedia = realGet;
+    // collage
+    persist = true; await idbClear("gallery");
+    const base1 = Object.assign(document.createElement("canvas"), { width: 160, height: 120 });
+    for (const colour of ["#c33", "#3c3", "#33c"]) { const g = base1.getContext("2d"); g.fillStyle = colour; g.fillRect(0, 0, 160, 120); await saveGallery(await jpeg(base1), base1); }
+    showTab("gallery"); await pause(700);
+    console.assert($("galleryGrid").children.length === 3, "gallery has three");
+    $("pickBtn").click();
+    for (const tile of [...$("galleryGrid").children].slice(0, 3)) tile.firstChild.click();
+    console.assert(picked.size === 3 && $("collageMake").textContent === "Make collage (3)" && !$("collageBox").hidden, "photos picked");
+    $("collageTitle").value = "Trip"; $("collageMake").click(); await pause(2500);
+    console.assert(!$("collagePreview").hidden && collageBlob && collageBlob.size > 1000, "collage made");
+    const out = await createImageBitmap(collageBlob);
+    console.assert(out.width > 600 && out.height > 300, "collage size", out.width, out.height);
+    $("pickBtn").click(); await idbClear("gallery"); persist = false; showTab("camera");
+    console.log("focus, trails, captions, collage: done");
+  }
+  // backup, mirror, undo, compare
+  {
+    localStorage.setItem("customLooks", JSON.stringify({ "Backup test": { saturation: 0.5 } })); localStorage.setItem("favourites", '["Sepia"]');
+    const data = backupData();
+    console.assert(data.app === "camera-styles" && data.keys.customLooks.includes("Backup test") && data.keys.favourites === '["Sepia"]', "backup holds the looks");
+    localStorage.removeItem("customLooks"); localStorage.removeItem("favourites");
+    console.assert(restoreBackup(data, false) >= 2 && localStorage.getItem("favourites") === '["Sepia"]' && savedLooks()["Backup test"].saturation === 0.5, "backup restored");
+    console.assert(restoreBackup({ app: "other", keys: {} }, false) === -1 && restoreBackup(null, false) === -1 && restoreBackup({ app: "camera-styles", keys: { evil: "x", settings: "{broken", favourites: 5 } }, false) === 0, "bad backups refused");
+    localStorage.removeItem("customLooks"); localStorage.removeItem("favourites");
+    // mirror
+    const cam = document.createElement("canvas"); cam.width = 640; cam.height = 480;
+    const paint_ = setInterval(() => { const f = cam.getContext("2d"); f.fillStyle = "#000"; f.fillRect(0, 0, 640, 480); f.fillStyle = "#fff"; f.fillRect(0, 0, 320, 480); }, 40);
+    const realGet = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = async () => cam.captureStream(30);
+    facing = "user"; await startCamera(); await pause(300);
+    const side = async blob => { const g = document.createElement("canvas").getContext("2d"); g.drawImage(await createImageBitmap(blob), 0, 0); return [g.getImageData(60, 240, 1, 1).data[0], g.getImageData(580, 240, 1, 1).data[0]]; };
+    $("mirror").checked = false; const plain = await side(await grab());
+    $("mirror").checked = true; const flipped = await side(await grab());
+    console.assert(plain[0] > 200 && plain[1] < 50 && flipped[0] < 50 && flipped[1] > 200, "selfie mirror", plain, flipped);
+    facing = "environment"; await startCamera(); await pause(300);
+    const back = await side(await grab());
+    console.assert(back[0] > 200 && back[1] < 50, "back camera never mirrored", back);
+    $("mirror").checked = false; stopCamera(); clearInterval(paint_); navigator.mediaDevices.getUserMedia = realGet; facing = "environment";
+    // undo and compare in the gallery
+    persist = true; await idbClear("gallery");
+    const photo = Object.assign(document.createElement("canvas"), { width: 160, height: 120 });
+    for (const colour of ["#c33", "#3c3"]) { const g = photo.getContext("2d"); g.fillStyle = colour; g.fillRect(0, 0, 160, 120); await saveGallery(await jpeg(photo), photo); }
+    showTab("gallery"); await pause(600);
+    const keys = (await idbEntries("gallery")).map(e => e.key);
+    $("galleryGrid").firstChild.lastChild.click(); await pause(600);
+    console.assert((await idbEntries("gallery")).length === 1 && !$("undoBar").hidden && !$("undoBar").closest("[hidden]"), "deleted with a visible undo bar");
+    $("undoBtn").click(); await pause(600);
+    const after_ = (await idbEntries("gallery")).map(e => e.key);
+    console.assert(after_.length === 2 && after_.join() === keys.join() && $("undoBar").hidden && $("galleryGrid").children.length === 2, "undo brings it back in place", after_.join(), keys.join());
+    $("split").value = "0";
+    $("galleryGrid").firstChild.firstChild.click(); await pause(900);
+    console.assert(!$("editor").hidden && $("split").value === "50", "gallery photo opens with before and after", $("split").value);
+    $("split").value = "0"; showTab("gallery"); await idbClear("gallery"); persist = false; showTab("camera");
+    console.log("backup, mirror, undo: done");
   }
 })();
 </script>
