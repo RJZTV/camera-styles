@@ -72,6 +72,11 @@
   #blink { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .18s; pointer-events: none; }
   #blink.on { opacity: 1; transition: none; }
   #settings { max-height: 45vh; overflow: auto; background: #111; }
+  #settings summary { padding: 8px 10px; font-weight: 600; cursor: pointer; }
+  #settings details { border-top: 1px solid #333; padding-bottom: 4px; }
+  #tour { position: fixed; inset: 0; z-index: 60; background: #000c; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #tour[hidden] { display: none; }
+  #tourCard { max-width: 420px; padding: 18px; border-radius: 14px; background: #1b1b1b; border: 1px solid #888; }
   #lower { padding: 6px 8px 10px; border-top: 2px solid #000; box-shadow: inset 0 1px #555; }
   #dial { display: flex; align-items: center; justify-content: center; gap: 4px; }
   #dial button { min-width: 44px; min-height: 40px; padding: 0; }
@@ -114,6 +119,7 @@
   <div id="rollGrid"></div>
   <p><button id="rollSave" type="button">Save all</button> <button id="rollShare" type="button">Share all</button> <button id="rollNew" type="button">New roll</button> <button id="rollBack" type="button">Back</button></p>
 </div>
+<div id="tour" hidden><div id="tourCard"><h2 id="tourTitle"></h2><p id="tourText"></p><p><button id="tourNext" type="button">Next</button> <button id="tourSkip" type="button">Skip</button></p><small id="tourStep"></small></div></div>
 <div id="undoBar" hidden>Photo removed. <button id="undoBtn" type="button">Undo</button></div>
 <div id="camera" hidden>
   <div id="plate" class="leather">
@@ -141,10 +147,13 @@
     <button id="developBtn" type="button" hidden>🎞 Develop</button>
   </div>
   <div id="settings" hidden>
+    <details open><summary>Looks and recipes</summary>
     <p><label>Recipe <select id="recipe"></select></label> <button id="saveRecipe" type="button">Save</button> <button id="dropRecipe" type="button">Delete</button></p>
     <p><label>Look <select id="shotLook"></select></label></p>
     <p><label>Look per shot <select id="addLook"><option value="">Add a look…</option></select></label> <button id="clearLooks" type="button">Clear</button></p>
     <p id="looksList"></p>
+    </details>
+    <details><summary>Timer and sequences</summary>
     <p><label>Photos <input id="photos" type="number" inputmode="numeric" min="1" max="200" value="1"></label>
     <label>over <input id="seconds" type="number" inputmode="numeric" min="0" max="3600" value="3"> seconds</label></p>
     <p><label>Camera <select id="order"><option value="same">The one showing</option><option value="alternate">Front, back, front, back…</option></select></label></p>
@@ -152,21 +161,29 @@
     <p><label>Double exposure <select id="blend"><option value="off">Off</option><option value="glow">Glow</option><option value="even">Even mix</option></select></label></p>
     <p><label>Sheet <select id="sheet"><option value="strip">Photo strip</option><option value="film">Film strip</option><option value="contact">Contact sheet</option></select></label>
     <label>Title <input id="title" type="text" maxlength="40" placeholder="Your name"></label></p>
-    <p>Also take a photo on:<br>
-    <label><input id="thumb" type="checkbox"> Thumbs up</label> <label><input id="palm" type="checkbox"> Open palm</label>
-    <label><input id="clap" type="checkbox"> Clap</label> <label><input id="motion" type="checkbox"> Movement</label></p>
-    <p><label><input id="clack" type="checkbox" checked> Shutter sound</label></p>
-    <p><label><input id="mirror" type="checkbox"> Save selfies mirrored, as the screen shows them</label></p>
     <p><label><input id="trails" type="checkbox"> Star trails: stack the photos and keep the brightest points</label></p>
-    <p><label><input id="selfieLight" type="checkbox"> Selfie light</label> <label><input id="showHisto" type="checkbox"> Histogram</label> <label><input id="showPeak" type="checkbox"> Focus peaking</label></p>
+    </details>
+    <details><summary>Shape, selfies and film roll</summary>
     <p><label>Shape <select id="shape"><option value="full">Full frame</option><option value="square">Square 1:1</option><option value="4:5">4:5</option><option value="16:9">16:9</option><option value="3:2">3:2</option><option value="polaroid">Polaroid</option></select></label>
       <label>Film roll <select id="roll"><option value="0">Off</option><option value="24">24 frames</option><option value="36">36 frames</option></select></label></p>
+    <p><label><input id="mirror" type="checkbox"> Save selfies mirrored, as the screen shows them</label></p>
+    </details>
+    <details><summary>Light and helpers</summary>
     <p id="light">Light:
       <span id="expoBox" hidden><label>Exposure <input id="expo" type="range" min="-2" max="2" step="0.1" value="0"> <b id="expoRead">0</b></label></span>
       <span id="wbBox" hidden><label>White balance <select id="wb"><option value="0">Auto</option><option value="3000">Tungsten</option><option value="4200">Fluorescent</option><option value="5500">Daylight</option><option value="6500">Cloudy</option></select></label></span>
       <span id="focusBox" hidden><label>Focus <input id="focusSlider" type="range" min="0" max="1" step="0.01" value="0"> <b id="focusRead"></b></label> <button id="focusAuto" type="button">Auto</button></span>
       <span id="lightNone">this phone's browser offers no light controls.</span></p>
+    <p><label><input id="selfieLight" type="checkbox"> Selfie light</label> <label><input id="showHisto" type="checkbox"> Histogram</label> <label><input id="showPeak" type="checkbox"> Focus peaking</label></p>
     <p><label><input id="grid" type="checkbox"> Grid</label> <label><input id="level" type="checkbox"> Level</label></p>
+    </details>
+    <details><summary>Triggers and sound</summary>
+    <p>Also take a photo on:<br>
+    <label><input id="thumb" type="checkbox"> Thumbs up</label> <label><input id="palm" type="checkbox"> Open palm</label>
+    <label><input id="clap" type="checkbox"> Clap</label> <label><input id="motion" type="checkbox"> Movement</label></p>
+    <p><label><input id="clack" type="checkbox" checked> Shutter sound</label></p>
+    </details>
+    <p><button id="tourBtn" type="button">Show the tour again</button></p>
   </div>
   <div id="glow"></div>
   <div id="lower" class="leather">
@@ -2514,13 +2531,14 @@ async function toggleRecord() {
   if (recorder) { const stopping = recorder.finished; recorder.stop(); await stopping; return; }
   if (!window.MediaRecorder) { $("message").textContent = "This browser can't record video."; return; }
   const canvas = document.createElement("canvas");
-  liveFrame(canvas, 480);
+  const recWidth = Math.min(480, Math.max(240, previewWidth + 120));  // a slow phone records smaller
+  liveFrame(canvas, recWidth);
   const out = canvas.captureStream(15);
   let mic = null;
   try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); mic.getAudioTracks().forEach(track => out.addTrack(track)); } catch (error) { /* silent video */ }
   const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
   const chunks = [], rec = new MediaRecorder(out, type ? { mimeType: type, videoBitsPerSecond: 2500000 } : {});
-  const draw = setInterval(() => liveFrame(canvas, 480), 66);
+  const draw = setInterval(() => liveFrame(canvas, recWidth), 66);
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   rec.finished = new Promise(finish => { rec.onstop = () => {
     clearInterval(draw);
@@ -2771,12 +2789,14 @@ async function renderPreview() {
   if (!stream || name === "Original" && !adjusted() || document.hidden || !video.videoWidth) { shown.hidden = true; return; }
   // shortcut: previewed at 360 px wide so heavy looks keep moving; raise on a faster phone
   const small = document.createElement("canvas");
-  small.width = 360; small.height = Math.round(360 * video.videoHeight / video.videoWidth);
+  const began = performance.now();
+  small.width = previewWidth; small.height = Math.round(previewWidth * video.videoHeight / video.videoWidth);
   small.getContext("2d").drawImage(video, 0, 0, small.width, small.height);
   const done = styled(small, name);
   shown.width = small.width; shown.height = small.height;
   recolour(blended(shown, small, done));
   shown.style.transform = video.style.transform;
+  adaptPreview(performance.now() - began);
   shown.hidden = false;
 }
 async function watchPreview() {
@@ -3208,6 +3228,42 @@ $("undoBtn").onclick = async () => {
   loadGallery();
 };
 
+// ---------- adaptive preview, first-run tour ----------
+// a heavy look on a slower phone gets a smaller preview instead of a stuttering one
+var previewWidth = 360, previewMs = 0, previewCount = 0;
+function nextPreviewWidth(width, ms) {
+  if (ms > 220) return Math.max(160, Math.round(width * 0.8 / 8) * 8);
+  if (ms < 70 && width < 360) return Math.min(360, Math.round(width * 1.15 / 8) * 8);
+  return width;
+}
+function adaptPreview(ms) {
+  previewMs = previewMs ? previewMs * 0.7 + ms * 0.3 : ms;
+  if (++previewCount % 4 === 0) previewWidth = nextPreviewWidth(previewWidth, previewMs);
+}
+
+const TOUR = [
+  ["Your camera", "A camera with your looks. The look name is on the top plate. Swipe the strip at the bottom to change look."],
+  ["The buttons at the top left", "📷 PHOTO / 🎥 VIDEO switches mode. ⏱ sets the self-timer. 🌙 NIGHT stacks frames in the dark. 🌄 PANO sweeps a panorama. 🔔 SOUND turns the shutter click off."],
+  ["The shutter", "Tap for a photo. Hold it for a burst. The small picture at the bottom left is your last photo: tap it to edit."],
+  ["Zoom and focus", "Use .5, 1× and 2×, drag the wheel, or pinch. Tap the picture to focus."],
+  ["Settings and gallery", "⚙ opens the settings: sequences, shape, film roll, light, and triggers such as thumbs up. The Gallery tab keeps your photos, collages and a backup file."],
+];
+var tourAt = 0;
+function showTour() {
+  const [title, text] = TOUR[tourAt];
+  $("tourTitle").textContent = title; $("tourText").textContent = text;
+  $("tourStep").textContent = `${tourAt + 1} of ${TOUR.length}`;
+  $("tourNext").textContent = tourAt === TOUR.length - 1 ? "Done" : "Next";
+}
+function startTour() { tourAt = 0; showTour(); $("tour").hidden = false; }
+function endTour() {
+  $("tour").hidden = true;
+  try { localStorage.setItem("tourDone", "1"); } catch (error) { /* it shows again next time */ }
+}
+$("tourNext").onclick = () => { if (tourAt >= TOUR.length - 1) endTour(); else { tourAt++; showTour(); } };
+$("tourSkip").onclick = endTour;
+$("tourBtn").onclick = startTour;
+
 // ---------- keeping things: settings, the roll and the gallery survive closing the app ----------
 var persist = location.hash !== "#test", rollLost = false;  // the self-check turns this on only for its own tests
 const SAVED = ["mirror", "captionText", "captionStyle", "trails", "strength", "border", "stamp", "photos", "seconds", "order", "blend", "sheet", "title", "shape", "roll", "selfieLight", "showHisto", "showPeak", "clack", "grid", "level"];
@@ -3366,6 +3422,7 @@ $("dDelete").onclick = () => {
 
 restoreSettings();
 restoreRoll();
+if (location.hash !== "#test") { let seen = null; try { seen = localStorage.getItem("tourDone"); } catch (error) { /* shows once per visit */ } if (!seen) startTour(); }
 
 // self-check: open the page with #test on the end
 if (location.hash === "#test") (async () => {
@@ -4062,6 +4119,28 @@ if (location.hash === "#test") (async () => {
     console.assert(!$("editor").hidden && $("split").value === "50", "gallery photo opens with before and after", $("split").value);
     $("split").value = "0"; showTab("gallery"); await idbClear("gallery"); persist = false; showTab("camera");
     console.log("backup, mirror, undo: done");
+  }
+  // preview speed, tidy settings, tour
+  {
+    console.assert(nextPreviewWidth(360, 600) === 288 && nextPreviewWidth(160, 900) === 160 && nextPreviewWidth(200, 30) === 232 && nextPreviewWidth(360, 30) === 360 && nextPreviewWidth(300, 120) === 300, "preview width follows the speed");
+    previewWidth = 360; previewMs = 0; previewCount = 0;
+    for (let i = 0; i < 8; i++) adaptPreview(500);
+    console.assert(previewWidth < 360 && previewWidth >= 160, "slow look shrinks the preview", previewWidth);
+    for (let i = 0; i < 80; i++) adaptPreview(20);
+    console.assert(previewWidth === 360, "fast look restores it", previewWidth);
+    const ids = ["recipe", "saveRecipe", "dropRecipe", "shotLook", "addLook", "clearLooks", "looksList", "photos", "seconds", "order", "plan", "blend", "sheet", "title", "thumb", "palm", "clap", "motion", "clack", "mirror", "trails", "selfieLight", "showHisto", "showPeak", "shape", "roll", "light", "expo", "wb", "focusSlider", "grid", "level", "tourBtn"];
+    console.assert(ids.every(id => $("settings").contains($(id))) && $("settings").querySelectorAll("details").length === 5, "every setting is still in the panel, in 5 groups");
+    localStorage.removeItem("tourDone");
+    startTour();
+    console.assert(!$("tour").hidden && $("tourTitle").textContent === TOUR[0][0] && $("tourStep").textContent === "1 of 5", "tour starts");
+    for (let i = 0; i < 4; i++) $("tourNext").click();
+    console.assert($("tourNext").textContent === "Done" && !$("tour").hidden, "last step says Done");
+    $("tourNext").click();
+    console.assert($("tour").hidden && localStorage.getItem("tourDone") === "1", "tour finished and remembered");
+    $("tourBtn").click(); console.assert(!$("tour").hidden, "tour can be shown again"); $("tourSkip").click();
+    console.assert($("tour").hidden, "skip");
+    localStorage.removeItem("tourDone");
+    console.log("tidy, tour, speed: done");
   }
 })();
 </script>
