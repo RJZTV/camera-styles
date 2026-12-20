@@ -20,15 +20,44 @@
   #sliders label { display: block; }
   #tabs { display: flex; gap: 6px; margin-bottom: 8px; }
   #tabs button { flex: 1; }
-  #camera { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; }
-  #finder { position: relative; flex: 1; min-height: 0; }
+  #camera { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; user-select: none; }
+  .leather { background-color: #1b1b1b; background-image: radial-gradient(#2c2c2c 1px, transparent 1.2px); background-size: 5px 5px; }
+  #plate { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-bottom: 2px solid #000; box-shadow: inset 0 -1px #555; }
+  #plate button { min-width: 40px; min-height: 40px; padding: 0; border-radius: 50%; }
+  #lcd { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 3px 8px; border-radius: 6px; background: #181106; box-shadow: inset 0 0 6px #000, 0 0 0 1px #666;
+    color: #f0a830; font: 13px/1.25 ui-monospace, Consolas, monospace; text-shadow: 0 0 5px #b8701088; text-align: left; }
+  #lcd span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #lcdFrames { color: #f0a830; font: 13px ui-monospace, Consolas, monospace; text-shadow: 0 0 5px #b8701088; }
+  #torch[aria-pressed="true"] { background: #e9b44c; color: #111; }
+  #finder { position: relative; flex: 1; min-height: 0; touch-action: none; overflow: hidden; }
   #live, #preview, #guides { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #frame { position: absolute; inset: 14px; pointer-events: none; opacity: .75;
+    background: linear-gradient(#fff,#fff) top left/18px 2px, linear-gradient(#fff,#fff) top left/2px 18px, linear-gradient(#fff,#fff) top right/18px 2px, linear-gradient(#fff,#fff) top right/2px 18px,
+      linear-gradient(#fff,#fff) bottom left/18px 2px, linear-gradient(#fff,#fff) bottom left/2px 18px, linear-gradient(#fff,#fff) bottom right/18px 2px, linear-gradient(#fff,#fff) bottom right/2px 18px; background-repeat: no-repeat; }
+  #focus { position: absolute; width: 74px; height: 74px; margin: -37px 0 0 -37px; border: 2px solid #ffd54a; pointer-events: none; }
+  #focus.lock { animation: lock .35s ease-out; }
+  @keyframes lock { from { transform: scale(1.6); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+  #zoomRead { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 12px; background: #000a; font: 14px ui-monospace, Consolas, monospace; }
+  #blink { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .18s; pointer-events: none; }
+  #blink.on { opacity: 1; transition: none; }
   #settings { max-height: 45vh; overflow: auto; background: #111; }
-  #bar { display: flex; justify-content: space-around; align-items: center; padding: 8px; }
+  #lower { padding: 6px 8px 10px; border-top: 2px solid #000; box-shadow: inset 0 1px #555; }
+  #dial { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  #dial button { min-width: 44px; min-height: 40px; padding: 0; }
+  #dialName { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 4px 10px; border-radius: 8px; touch-action: none; cursor: ew-resize;
+    background: repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 9px), linear-gradient(#050505, #262626 45%, #050505); box-shadow: inset 0 0 8px #000, 0 0 0 1px #666; }
+  #dialName small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; opacity: .55; }
+  #dialName small:first-child { text-align: left; }
+  #dialName small:last-child { text-align: right; }
+  #dialName b { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffd27a; font: 600 16px system-ui, sans-serif; }
+  #bar { display: flex; justify-content: space-around; align-items: center; padding-top: 8px; }
   #bar button { min-width: 52px; min-height: 52px; }
-  #shoot { width: 76px; height: 76px; border-radius: 50%; background: #eee; color: #111; border: 5px solid #888; font-weight: bold; }
+  #last { padding: 0; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; border-color: #888; }
+  #last canvas { display: block; width: 56px; height: 56px; max-height: none; background: #111; }
+  #shoot { width: 80px; height: 80px; border-radius: 50%; padding: 0; background: radial-gradient(#fff 55%, #ddd); color: #b00; font-weight: bold; border: 4px solid #1b1b1b; box-shadow: 0 0 0 4px #999, 0 0 0 6px #333; }
+  #shoot:active { transform: scale(.94); }
   body.viewing { overflow: hidden; }
-  body.viewing #message { position: fixed; z-index: 11; top: 8px; left: 8px; right: 8px; margin: 0; text-shadow: 0 0 6px #000; pointer-events: none; }
+  body.viewing #message { position: fixed; z-index: 11; top: 62px; left: 8px; right: 8px; margin: 0; text-shadow: 0 0 6px #000; pointer-events: none; }
   #count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30vw; font-weight: bold; text-shadow: 0 0 12px #000; pointer-events: none; }
   input[type=text] { font: inherit; padding: 8px; }
   input[type=number] { width: 5em; font: inherit; padding: 6px; }
@@ -49,11 +78,21 @@
   <p>Timer, sequences, triggers and recipes are under ⚙ in the camera.</p>
 </section>
 <div id="camera" hidden>
+  <div id="plate" class="leather">
+    <button id="close" type="button" aria-label="Close camera">✕</button>
+    <div id="lcd"><span id="lcdLook"></span><span id="lcdPlan"></span></div>
+    <span id="lcdFrames"></span>
+    <button id="torch" type="button" aria-label="Torch" aria-pressed="false" hidden>⚡</button>
+  </div>
   <div id="finder">
     <video id="live" playsinline muted></video>
     <canvas id="preview" hidden></canvas>
     <canvas id="guides"></canvas>
+    <div id="frame"></div>
+    <div id="focus" hidden></div>
+    <div id="zoomRead" hidden></div>
     <div id="count" aria-live="assertive"></div>
+    <div id="blink"></div>
   </div>
   <div id="settings" hidden>
     <p><label>Recipe <select id="recipe"></select></label> <button id="saveRecipe" type="button">Save</button> <button id="dropRecipe" type="button">Delete</button></p>
@@ -70,13 +109,21 @@
     <p>Also take a photo on:<br>
     <label><input id="thumb" type="checkbox"> Thumbs up</label> <label><input id="palm" type="checkbox"> Open palm</label>
     <label><input id="clap" type="checkbox"> Clap</label> <label><input id="motion" type="checkbox"> Movement</label></p>
+    <p><label><input id="clack" type="checkbox" checked> Shutter sound</label></p>
     <p><label><input id="grid" type="checkbox"> Grid</label> <label><input id="level" type="checkbox"> Level</label></p>
   </div>
-  <div id="bar">
-    <button id="close" type="button" aria-label="Close camera">✕</button>
-    <button id="shoot" type="button">Take</button>
-    <button id="flip" type="button" aria-label="Switch camera">⟲</button>
-    <button id="gear" type="button" aria-label="Camera settings">⚙</button>
+  <div id="lower" class="leather">
+    <div id="dial">
+      <button id="dialPrev" type="button" aria-label="Previous look">◀</button>
+      <div id="dialName"><small id="dialL"></small><b id="dialC"></b><small id="dialR"></small></div>
+      <button id="dialNext" type="button" aria-label="Next look">▶</button>
+    </div>
+    <div id="bar">
+      <button id="last" type="button" aria-label="Last photo"><canvas id="lastShot" width="56" height="56"></canvas></button>
+      <button id="shoot" type="button" aria-label="Take photo"></button>
+      <button id="flip" type="button" aria-label="Switch camera">⟲</button>
+      <button id="gear" type="button" aria-label="Camera settings">⚙</button>
+    </div>
   </div>
 </div>
 <section id="tab-video" hidden>
@@ -1864,6 +1911,7 @@ async function addFront(back) {
   $("message").textContent = "Now you: look at the front camera.";
   await countTo(performance.now() + 2500);
   if (stopped) return null;
+  shutter();
   const front = await grab();
   if (!front) return null;
   const a = await createImageBitmap(back), b = await createImageBitmap(front);
@@ -1959,6 +2007,7 @@ async function openCamera() {
     stream = next;
     $("live").srcObject = stream;
     await $("live").play();
+    readCaps();
   } catch (error) {
     if (mine !== opening) return false;
     stopCamera();
@@ -2055,7 +2104,7 @@ async function shoot() {
   if (!stream) return;
   if (shooting) { stopped = true; return; }
   shooting = true; stopped = false;
-  $("shoot").textContent = "Stop";
+  $("shoot").textContent = "Stop";  // shown in red on the shutter button
   let lock = null;
   try { lock = await navigator.wakeLock.request("screen"); } catch (error) { /* the screen may dim */ }
   const { count, gap } = sequence(), alternate = $("order").value === "alternate", started = Date.now(), t0 = performance.now();
@@ -2069,6 +2118,8 @@ async function shoot() {
         await pause(30);  // let the message show first
         const picture = await finishShot(blob, when, name);
         download(await jpeg(picture), file);
+        keepLast(blob, picture);
+        bumpFrames();
         const small = document.createElement("canvas");  // only a small copy is kept for the sheet
         small.width = cell; small.height = Math.round(picture.height * cell / picture.width);
         small.getContext("2d").drawImage(picture, 0, 0, small.width, small.height);
@@ -2076,6 +2127,7 @@ async function shoot() {
       } catch (error) {
         console.warn(error);
         download(blob, file);  // never lose a shot: save it without the look
+        bumpFrames();
       }
     }
   }
@@ -2092,13 +2144,16 @@ async function shoot() {
     upcoming = name;
     await countTo(due);
     if (stopped) break;
+    shutter();
     let blob = await grab();
     if (blob && double) blob = await addFront(blob);
     if (!blob) break;
     if (count === 1) {
-      await open(new File([blob], "photo.jpg", { type: "image/jpeg", lastModified: Date.now() }));
-      stopCamera();
-      $("message").textContent = "Photo taken. It is below, with your look.";
+      const picture = await finishShot(blob, Date.now(), name), saved = await jpeg(picture);
+      download(saved, `camera-styles-${started}.jpg`);
+      keepLast(blob, picture);
+      bumpFrames();
+      $("message").textContent = "Saved to your downloads. Tap the small picture to edit it.";
     } else {
       const side = double ? "D" : facing === "user" ? "F" : "B", label = side + ++taken_[side];
       waiting.push({ blob, label, number: i + 1, when: Date.now(), name });
@@ -2114,7 +2169,7 @@ async function shoot() {
     $("message").textContent = sheet ? `${cells.length} photos and a photo sheet saved.` : `${cells.length} photos saved. The sheet was too big to make.`;
   }
   if (lock) lock.release();
-  $("shoot").textContent = "Take";
+  $("shoot").textContent = "";
   quiet = performance.now() + 2000;
   shooting = false;
 }
@@ -2162,6 +2217,145 @@ $("shoot").onclick = shoot;
 $("photos").oninput = $("seconds").oninput = showPlan;
 showPlan();
 $("thumb").onchange = $("palm").onchange = watchHands;
+
+// ---------- camera body: plate readouts, look dial, shutter, zoom, focus, torch ----------
+let lastRaw = null, caps = {}, torchOn = false, zoomNow = 1, sound = null;
+let frames = 0;  // the frame counter, like the film counter on a camera
+try { frames = Math.max(0, Math.round(+localStorage.getItem("frames")) || 0); } catch (error) { frames = 0; }
+function bumpFrames() {
+  frames++;
+  try { localStorage.setItem("frames", frames); } catch (error) { /* the counter just restarts */ }
+  showPlate();
+}
+
+const dialList = () => favourites.length ? ["Original", ...favourites] : NAMES;
+function setCameraLook(name) {
+  look = name;
+  $("shotLook").value = name;
+  showPlate();
+}
+function turnDial(steps) {
+  const list = dialList(), at = Math.max(0, list.indexOf(look));
+  setCameraLook(list[((at + steps) % list.length + list.length) % list.length]);
+}
+function showPlate() {
+  const list = dialList(), at = Math.max(0, list.indexOf(look)), n = list.length, { count, gap } = sequence();
+  $("dialL").textContent = list[(at + n - 1) % n];
+  $("dialC").textContent = look;
+  $("dialR").textContent = list[(at + 1) % n];
+  $("lcdLook").textContent = look;
+  $("lcdPlan").textContent = `${count} ${count === 1 ? "PHOTO" : "PHOTOS"} · ${+gap.toFixed(1)}s` +
+    ($("blend").value !== "off" ? " · DBL" : $("order").value === "alternate" ? " · F/B" : "");
+  $("lcdFrames").textContent = "No. " + String(frames).padStart(4, "0");
+}
+setInterval(showPlate, 300);
+$("dialPrev").onclick = () => turnDial(-1);
+$("dialNext").onclick = () => turnDial(1);
+{ // dragging the dial sideways turns it
+  let from = null;
+  $("dialName").onpointerdown = e => { from = { x: e.clientX, look }; $("dialName").setPointerCapture(e.pointerId); };
+  $("dialName").onpointermove = e => {
+    if (!from) return;
+    const list = dialList(), at = Math.max(0, list.indexOf(from.look)), steps = Math.round((from.x - e.clientX) / 60);
+    setCameraLook(list[((at + steps) % list.length + list.length) % list.length]);
+  };
+  $("dialName").onpointerup = $("dialName").onpointercancel = () => { from = null; };
+}
+
+// the click, the black flash and a buzz
+function shutter() {
+  $("blink").classList.add("on");
+  setTimeout(() => $("blink").classList.remove("on"), 120);
+  try { navigator.vibrate(25); } catch (error) { /* no buzz on this phone */ }
+  if (!$("clack").checked) return;
+  try {
+    sound = sound || new AudioContext();
+    sound.resume();
+    const length = Math.round(sound.sampleRate * 0.03), buffer = sound.createBuffer(1, length, sound.sampleRate), wave = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) wave[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2;
+    for (const at of [0, 0.07]) {
+      const source = sound.createBufferSource(), filter = sound.createBiquadFilter(), volume = sound.createGain();
+      source.buffer = buffer; filter.type = "bandpass"; filter.frequency.value = 2500; volume.gain.value = 0.7;
+      source.connect(filter); filter.connect(volume); volume.connect(sound.destination);
+      source.start(sound.currentTime + at);
+    }
+  } catch (error) { /* silent */ }
+}
+
+// the last photo, small, in the corner; tapping it opens it for editing
+function keepLast(raw, picture) {
+  lastRaw = raw;
+  const g = $("lastShot").getContext("2d"), s = Math.max(56 / picture.width, 56 / picture.height);
+  g.drawImage(picture, (56 - picture.width * s) / 2, (56 - picture.height * s) / 2, picture.width * s, picture.height * s);
+}
+$("last").onclick = () => {
+  if (!lastRaw) return;
+  stopCamera();
+  open(new File([lastRaw], "photo.jpg", { type: "image/jpeg", lastModified: Date.now() }));
+};
+
+// hardware controls, only where this phone offers them
+function readCaps() {
+  const track = stream && stream.getVideoTracks()[0];
+  caps = track && track.getCapabilities ? track.getCapabilities() : {};
+  torchOn = false;
+  zoomNow = caps.zoom ? caps.zoom.min || 1 : 1;
+  $("torch").hidden = !caps.torch;
+  $("torch").setAttribute("aria-pressed", "false");
+}
+async function constrain(change) {
+  const track = stream && stream.getVideoTracks()[0];
+  if (!track) return false;
+  try { await track.applyConstraints({ advanced: [change] }); return true; } catch (error) { return false; }
+}
+$("torch").onclick = async () => {
+  if (await constrain({ torch: !torchOn })) { torchOn = !torchOn; $("torch").setAttribute("aria-pressed", String(torchOn)); }
+};
+const pinchZoom = (start, ratio, low, high) => Math.min(high, Math.max(low, start * ratio));
+// where in the picture a tap landed, 0 to 1 each way, or null in the black bars
+function focusPoint(box, vw, vh, x, y) {
+  const fit = Math.min(box.width / vw, box.height / vh), w = vw * fit, h = vh * fit;
+  const px = (x - box.left - (box.width - w) / 2) / w, py = (y - box.top - (box.height - h) / 2) / h;
+  return px < 0 || px > 1 || py < 0 || py > 1 ? null : { x: px, y: py };
+}
+{ // a tap focuses, two fingers zoom
+  const touches = new Map(), finder = $("finder");
+  let pinch = null, tap = null;
+  finder.onpointerdown = e => {
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 1) tap = { x: e.clientX, y: e.clientY, time: performance.now() };
+    else { tap = null; const [a, b] = [...touches.values()]; pinch = { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: zoomNow }; }
+  };
+  finder.onpointermove = e => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size !== 2 || !pinch || !caps.zoom || !pinch.gap) return;
+    const [a, b] = [...touches.values()];
+    zoomNow = pinchZoom(pinch.zoom, Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.gap, caps.zoom.min, caps.zoom.max);
+    constrain({ zoom: zoomNow });
+    $("zoomRead").textContent = zoomNow.toFixed(1) + "×";
+    $("zoomRead").hidden = false;
+    clearTimeout(finder.fade);
+    finder.fade = setTimeout(() => { $("zoomRead").hidden = true; }, 1200);
+  };
+  finder.onpointerup = finder.onpointercancel = e => {
+    if (tap && e.type === "pointerup" && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 12 && performance.now() - tap.time < 500) tapFocus(e.clientX, e.clientY);
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
+    tap = null;
+  };
+}
+function tapFocus(x, y) {
+  const video = $("live"), box = $("finder").getBoundingClientRect(), at = focusPoint(box, video.videoWidth, video.videoHeight, x, y);
+  if (!at) return;
+  const mark = $("focus");
+  mark.style.left = x - box.left + "px"; mark.style.top = y - box.top + "px";
+  mark.hidden = false;
+  mark.classList.remove("lock"); void mark.offsetWidth; mark.classList.add("lock");
+  clearTimeout(mark.fade);
+  mark.fade = setTimeout(() => { mark.hidden = true; }, 900);
+  if (caps.focusMode && caps.focusMode.includes("single-shot")) constrain({ focusMode: "single-shot", pointsOfInterest: [{ x: facing === "user" ? 1 - at.x : at.x, y: at.y }] });
+}
 
 // ---------- live preview, more triggers, grid and level ----------
 async function renderPreview() {
@@ -2406,10 +2600,14 @@ if (location.hash === "#test") (async () => {
   navigator.mediaDevices.getUserMedia = async wanted => fakes[wanted.video.facingMode].captureStream(30);
   await startCamera();
   $("photos").value = "1"; $("seconds").value = "3"; $("order").value = "same";
+  const single = [];
+  download = (blob, name) => single.push(name);
   let began = performance.now();
   await shoot();
-  console.assert(performance.now() - began > 2900 && before.width === 640 && before.height === 480, "timer photo");
-  console.assert($("camera").hidden && !$("editor").hidden, "result shown after one photo");
+  console.assert(performance.now() - began > 2900 && single.length === 1 && !$("camera").hidden && lastRaw, "timer photo stays in the camera", single.length);
+  download = realDownload;
+  $("last").click();
+  console.assert($("camera").hidden && !$("editor").hidden && before.width === 640 && before.height === 480, "tap the corner picture to edit");
   await startCamera();
   const saved = [];
   download = (blob, name) => saved.push({ blob, name });
@@ -2513,13 +2711,37 @@ if (location.hash === "#test") (async () => {
   out.length = 0; shotLooks = [];
   $("photos").value = "1"; $("seconds").value = "0"; $("blend").value = "even";
   await shoot();
-  const both = before.getContext("2d").getImageData(320, 240, 1, 1).data;
-  console.assert(both[0] > 60 && both[2] > 60 && $("camera").hidden, "double shot", both[0], both[2]);
+  const both = await probe(out[0].blob);
+  console.assert(out.length === 1 && both[0] > 60 && both[2] > 60 && !$("camera").hidden, "double shot", out.length, both[0], both[2]);
   $("blend").value = "off"; $("photos").value = "1"; $("seconds").value = "3";
   download = realDownload;
   again.forEach(clearInterval);
   navigator.mediaDevices.getUserMedia = realCamera;
   console.log("art features: done");
+  }
+  // camera body
+  {
+    const keepLook = look, keepFrames = frames;
+    look = "Original"; shotLooks = [];
+    turnDial(1);
+    console.assert(look === dialList()[1] && $("dialC").textContent === look && $("lcdLook").textContent === look && $("shotLook").value === look, "dial forward", look);
+    turnDial(-2);
+    console.assert(look === dialList()[dialList().length - 1], "dial wraps round", look);
+    setCameraLook("Original");
+    $("photos").value = "6"; $("seconds").value = "60"; $("order").value = "alternate"; showPlate();
+    console.assert($("lcdPlan").textContent === "6 PHOTOS · 10s · F/B", "plate readout", $("lcdPlan").textContent);
+    $("photos").value = "1"; $("seconds").value = "3"; $("order").value = "same"; showPlate();
+    bumpFrames();
+    console.assert(frames === keepFrames + 1 && $("lcdFrames").textContent === "No. " + String(frames).padStart(4, "0") && +localStorage.getItem("frames") === frames, "frame counter");
+    console.assert(pinchZoom(1, 3, 1, 5) === 3 && pinchZoom(2, 5, 1, 5) === 5 && pinchZoom(2, 0.1, 1, 5) === 1, "pinch zoom limits");
+    const box = { left: 0, top: 0, width: 300, height: 600 };  // a 4:3 picture sits in the middle of a tall screen
+    const mid = focusPoint(box, 640, 480, 150, 300), bar = focusPoint(box, 640, 480, 150, 20);
+    console.assert(Math.abs(mid.x - 0.5) < 0.01 && Math.abs(mid.y - 0.5) < 0.01 && bar === null, "tap position", mid, bar);
+    shutter();
+    console.assert($("blink").classList.contains("on"), "shutter flash");
+    look = keepLook;
+    showPlate();
+    console.log("camera body: done");
   }
 })();
 </script>
