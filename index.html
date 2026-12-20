@@ -30,7 +30,8 @@
   #lcdFrames { color: #f0a830; font: 13px ui-monospace, Consolas, monospace; text-shadow: 0 0 5px #b8701088; }
   #torch[aria-pressed="true"] { background: #e9b44c; color: #111; }
   #finder { position: relative; flex: 1; min-height: 0; touch-action: none; overflow: hidden; }
-  #live, #preview, #guides { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #aids { pointer-events: none; }
+  #live, #preview, #guides, #aids { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   #frame { position: absolute; inset: 14px; pointer-events: none; opacity: .75;
     background: linear-gradient(#fff,#fff) top left/18px 2px, linear-gradient(#fff,#fff) top left/2px 18px, linear-gradient(#fff,#fff) top right/18px 2px, linear-gradient(#fff,#fff) top right/2px 18px,
       linear-gradient(#fff,#fff) bottom left/18px 2px, linear-gradient(#fff,#fff) bottom left/2px 18px, linear-gradient(#fff,#fff) bottom right/18px 2px, linear-gradient(#fff,#fff) bottom right/2px 18px; background-repeat: no-repeat; }
@@ -38,6 +39,24 @@
   #focus.lock { animation: lock .35s ease-out; }
   @keyframes lock { from { transform: scale(1.6); opacity: .3; } to { transform: scale(1); opacity: 1; } }
   #zoomRead { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 12px; background: #000a; font: 14px ui-monospace, Consolas, monospace; }
+  #zoomBox { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #zoomBtns button { min-width: 44px; min-height: 36px; margin: 2px; padding: 4px 10px; border-radius: 18px; background: #000a; border-color: #777; font-weight: 600; }
+  #zoomWheel { position: relative; width: 72%; height: 30px; border-radius: 15px; overflow: hidden; touch-action: none; cursor: ew-resize; background: #000a; box-shadow: 0 0 0 1px #777; }
+  #zoomTicks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #fffb 0 2px, transparent 2px 15px); background-position-x: 0; -webkit-mask: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
+  #zoomNow { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd27a; font: 600 14px ui-monospace, Consolas, monospace; text-shadow: 0 0 4px #000, 0 0 8px #000; pointer-events: none; }
+  #developBtn { position: absolute; top: 10px; right: 10px; padding: 8px 12px; border-radius: 16px; background: #000b; border-color: #e9b44c; color: #ffd27a; }
+  #develop { position: fixed; inset: 0; z-index: 12; overflow: auto; padding: 12px; background: #111; }
+  #rollGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  #rollGrid img { width: 100%; aspect-ratio: 1; object-fit: cover; animation: developing 3s ease-out; }
+  @keyframes developing { from { filter: brightness(.1) sepia(1) blur(8px); } to { filter: none; } }
+  #light span { display: inline-block; margin-right: 8px; }
+  #tools { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 6px; }
+  #tools button { padding: 6px 10px; border-radius: 14px; background: #000b; border-color: #777; font: 600 13px ui-monospace, Consolas, monospace; text-align: left; }
+  #histo { position: absolute; left: 10px; top: 92px; border: 1px solid #777; pointer-events: none; }
+  #glow { display: none; position: absolute; inset: 0; z-index: 30; background: #fff3e0; }
+  #glow.on { display: block; }
+  #shoot.video { background: radial-gradient(#e33 45%, #ddd); }
+  #shoot.rec { box-shadow: 0 0 0 4px #e22, 0 0 0 7px #333; }
   #blink { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .18s; pointer-events: none; }
   #blink.on { opacity: 1; transition: none; }
   #settings { max-height: 45vh; overflow: auto; background: #111; }
@@ -87,12 +106,20 @@
   <div id="finder">
     <video id="live" playsinline muted></video>
     <canvas id="preview" hidden></canvas>
+    <canvas id="aids"></canvas>
     <canvas id="guides"></canvas>
+    <canvas id="histo" width="96" height="40" hidden></canvas>
+    <div id="tools"><button id="modeBtn" type="button">📷 PHOTO</button><button id="timerBtn" type="button">⏱ 3s</button></div>
     <div id="frame"></div>
     <div id="focus" hidden></div>
     <div id="zoomRead" hidden></div>
+    <div id="zoomBox">
+      <div id="zoomBtns"><button type="button" data-zoom="0.5" aria-pressed="false">.5</button><button type="button" data-zoom="1" aria-pressed="true">1×</button><button type="button" data-zoom="2" aria-pressed="false">2×</button></div>
+      <div id="zoomWheel" aria-label="Zoom wheel"><div id="zoomTicks"></div><b id="zoomNow">1.0×</b></div>
+    </div>
     <div id="count" aria-live="assertive"></div>
     <div id="blink"></div>
+    <button id="developBtn" type="button" hidden>🎞 Develop</button>
   </div>
   <div id="settings" hidden>
     <p><label>Recipe <select id="recipe"></select></label> <button id="saveRecipe" type="button">Save</button> <button id="dropRecipe" type="button">Delete</button></p>
@@ -110,8 +137,16 @@
     <label><input id="thumb" type="checkbox"> Thumbs up</label> <label><input id="palm" type="checkbox"> Open palm</label>
     <label><input id="clap" type="checkbox"> Clap</label> <label><input id="motion" type="checkbox"> Movement</label></p>
     <p><label><input id="clack" type="checkbox" checked> Shutter sound</label></p>
+    <p><label><input id="selfieLight" type="checkbox"> Selfie light</label> <label><input id="showHisto" type="checkbox"> Histogram</label> <label><input id="showPeak" type="checkbox"> Focus peaking</label></p>
+    <p><label>Shape <select id="shape"><option value="full">Full frame</option><option value="square">Square 1:1</option><option value="4:5">4:5</option><option value="16:9">16:9</option><option value="3:2">3:2</option><option value="polaroid">Polaroid</option></select></label>
+      <label>Film roll <select id="roll"><option value="0">Off</option><option value="24">24 frames</option><option value="36">36 frames</option></select></label></p>
+    <p id="light">Light:
+      <span id="expoBox" hidden><label>Exposure <input id="expo" type="range" min="-2" max="2" step="0.1" value="0"> <b id="expoRead">0</b></label></span>
+      <span id="wbBox" hidden><label>White balance <select id="wb"><option value="0">Auto</option><option value="3000">Tungsten</option><option value="4200">Fluorescent</option><option value="5500">Daylight</option><option value="6500">Cloudy</option></select></label></span>
+      <span id="lightNone">this phone's browser offers no light controls.</span></p>
     <p><label><input id="grid" type="checkbox"> Grid</label> <label><input id="level" type="checkbox"> Level</label></p>
   </div>
+  <div id="glow"></div>
   <div id="lower" class="leather">
     <div id="dial">
       <button id="dialPrev" type="button" aria-label="Previous look">◀</button>
@@ -138,6 +173,11 @@
 <section id="tab-edit" hidden>
 <label class="file">Take photo <input type="file" accept="image/*" capture="environment"></label>
 <label class="file">Choose photo <input type="file" accept="image/*"></label>
+<div id="develop" hidden>
+  <h2>Your roll</h2><p id="rollInfo"></p>
+  <div id="rollGrid"></div>
+  <p><button id="rollSave" type="button">Save all</button> <button id="rollShare" type="button">Share all</button> <button id="rollNew" type="button">New roll</button> <button id="rollBack" type="button">Back</button></p>
+</div>
 <div id="editor" hidden>
   <canvas id="view"></canvas>
   <label>Strength <span id="percent">100%</span> <input id="strength" type="range" min="0" max="100" value="100"></label>
@@ -153,7 +193,7 @@
   <label>Category <select id="category"></select></label>
   <button id="star" type="button">☆ Add to favourites</button>
   <div id="looks"></div>
-  <button id="save">Save photo</button> <button id="keepRecipe" type="button">Save as recipe</button>
+  <button id="save">Save photo</button> <button id="shareBtn" type="button">Share</button> <button id="keepRecipe" type="button">Save as recipe</button>
 </div>
 </section>
 <script>
@@ -1770,11 +1810,13 @@ function download(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-$("save").onclick = () => framed(recolour(blended(Object.assign(document.createElement("canvas"), { width: after.width, height: after.height }))), document.createElement("canvas")).toBlob(blob => {
+const finalBlob = () => new Promise(done => framed(recolour(blended(Object.assign(document.createElement("canvas"), { width: after.width, height: after.height }))), document.createElement("canvas")).toBlob(done, "image/jpeg", 0.92));
+$("save").onclick = async () => {
+  const blob = await finalBlob();
   if (!blob) { $("message").textContent = "The photo could not be saved."; return; }
   download(blob, "camera-styles-" + look.replace(/\W+/g, "-").toLowerCase() + "-" + Date.now() + ".jpg");
   $("message").textContent = "Saved to your downloads.";
-}, "image/jpeg", 0.92);
+};
 
 // ---------- camera tools: both are made from a video the phone has recorded ----------
 const once = (target, event) => new Promise((done, fail) => {
@@ -1903,6 +1945,7 @@ async function countTo(due) {
 async function turnTo(side) {
   if (facing === side) return true;
   facing = side;
+  deviceId = null;
   return openCamera();
 }
 // the second half of a double exposure: swap to the front camera and give time to pose
@@ -1921,7 +1964,7 @@ async function addFront(back) {
 }
 
 // a recipe is the look and the settings around it, kept by the phone's browser
-const RECIPE = ["strength", "border", "stamp", "photos", "seconds", "order", "blend", "sheet", "title"];
+const RECIPE = ["shape", "strength", "border", "stamp", "photos", "seconds", "order", "blend", "sheet", "title"];
 let recipes = {};
 try { recipes = Object.assign({}, JSON.parse(localStorage.getItem("recipes") || "{}")); } catch (error) { recipes = {}; }
 function showRecipes(chosen = "") {
@@ -1988,6 +2031,7 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 
 let opening = 0;  // a newer open or a stop cancels one still in progress
 function stopCamera() {
+  if (recorder) recorder.stop();
   opening++;
   if (stream) stream.getTracks().forEach(track => track.stop());
   stream = null;
@@ -1997,12 +2041,12 @@ function stopCamera() {
   if (ears) { ears.mic.getTracks().forEach(track => track.stop()); ears.audio.close(); ears = null; }
 }
 // opens the camera that "facing" names; phones allow only one at a time
-async function openCamera() {
+async function openCamera(keepZoom = false) {
   const mine = ++opening;
   if (stream) stream.getTracks().forEach(track => track.stop());
   stream = null;
   try {
-    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 4096 }, height: { ideal: 3072 } } });
+    const next = await navigator.mediaDevices.getUserMedia({ video: { ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: facing }), width: { ideal: 4096 }, height: { ideal: 3072 } } });
     if (mine !== opening) { next.getTracks().forEach(track => track.stop()); return false; }
     stream = next;
     $("live").srcObject = stream;
@@ -2015,7 +2059,10 @@ async function openCamera() {
       : "The camera cannot open from a downloaded file. The app needs to be put online first.";
     return false;
   }
-  $("live").style.transform = facing === "user" ? "scaleX(-1)" : "";  // selfie view like a mirror
+  if (!keepZoom) { zoomNow = 1; digital = 1; }
+  applyView();  // selfie view like a mirror, plus any crop zoom
+  showZoom();
+  findWide();
   return true;
 }
 async function startCamera() {
@@ -2029,8 +2076,9 @@ async function startCamera() {
 
 function grab() {
   const frame = document.createElement("canvas");
-  frame.width = $("live").videoWidth; frame.height = $("live").videoHeight;
-  frame.getContext("2d").drawImage($("live"), 0, 0);
+  const vw = $("live").videoWidth, vh = $("live").videoHeight, { w, h } = cropBox(vw, vh, digital, shapeRatio());
+  frame.width = w; frame.height = h;
+  frame.getContext("2d").drawImage($("live"), (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
   return new Promise(done => frame.toBlob(done, "image/jpeg", 0.92));
 }
 
@@ -2102,7 +2150,12 @@ function photoSheet(cells, columns, design = "strip", title = "") {
 // takes one photo into the editor, or a sequence into Downloads, spread evenly over the time
 async function shoot() {
   if (!stream) return;
+  if (videoMode) return toggleRecord();
   if (shooting) { stopped = true; return; }
+  if (rollOn() && rollLeft() < sequence().count) {
+    $("message").textContent = rollLeft() <= 0 ? "The roll is full. Tap Develop to see and save it." : `Only ${rollLeft()} ${rollLeft() === 1 ? "frame is" : "frames are"} left on the roll.`;
+    return;
+  }
   shooting = true; stopped = false;
   $("shoot").textContent = "Stop";  // shown in red on the shutter button
   let lock = null;
@@ -2117,7 +2170,7 @@ async function shoot() {
         $("message").textContent = `Styling ${label}…`;
         await pause(30);  // let the message show first
         const picture = await finishShot(blob, when, name);
-        download(await jpeg(picture), file);
+        store(await jpeg(picture), file);
         keepLast(blob, picture);
         bumpFrames();
         const small = document.createElement("canvas");  // only a small copy is kept for the sheet
@@ -2126,7 +2179,7 @@ async function shoot() {
         cells.push({ picture: small, label });
       } catch (error) {
         console.warn(error);
-        download(blob, file);  // never lose a shot: save it without the look
+        store(blob, file);  // never lose a shot: save it without the look
         bumpFrames();
       }
     }
@@ -2144,13 +2197,12 @@ async function shoot() {
     upcoming = name;
     await countTo(due);
     if (stopped) break;
-    shutter();
-    let blob = await grab();
+    let blob = await withSelfieLight(async () => { shutter(); return grab(); });
     if (blob && double) blob = await addFront(blob);
     if (!blob) break;
     if (count === 1) {
       const picture = await finishShot(blob, Date.now(), name), saved = await jpeg(picture);
-      download(saved, `camera-styles-${started}.jpg`);
+      store(saved, `camera-styles-${started}.jpg`);
       keepLast(blob, picture);
       bumpFrames();
       $("message").textContent = "Saved to your downloads. Tap the small picture to edit it.";
@@ -2212,11 +2264,180 @@ $("start").onclick = startCamera;
 fillLooks($("shotLook"));
 $("shotLook").value = look;
 $("shotLook").onchange = () => { look = $("shotLook").value; if (!$("editor").hidden) apply(look); };
-$("flip").onclick = () => { facing = facing === "user" ? "environment" : "user"; startCamera(); };
+$("flip").onclick = () => { facing = facing === "user" ? "environment" : "user"; deviceId = null; startCamera(); };
 $("shoot").onclick = shoot;
 $("photos").oninput = $("seconds").oninput = showPlan;
 showPlan();
 $("thumb").onchange = $("palm").onchange = watchHands;
+
+// ---------- crop shapes, film roll, sharing, light controls ----------
+const SHAPES = { full: 0, square: 1, "4:5": 1.25, "16:9": 16 / 9, "3:2": 1.5, polaroid: 1 };
+const shapeRatio = () => SHAPES[$("shape").value] || 0;
+// the size of the saved picture: the zoomed middle of the frame, cut to the chosen shape (long side first on a wide frame)
+function cropBox(vw, vh, zoom, ratio) {
+  let w = vw / zoom, h = vh / zoom;
+  if (ratio) { const t = vw >= vh ? ratio : 1 / ratio; if (w / h > t) w = h * t; else h = w / t; }
+  return { w: Math.round(w), h: Math.round(h) };
+}
+$("shape").onchange = () => { if ($("shape").value === "polaroid") $("border").value = "Polaroid"; drawGuides(); };
+
+// film roll: shots wait in memory until you develop them
+let roll = [], rollSaved = true, rollLinks = [];
+const rollSize = () => +$("roll").value;
+const rollOn = () => rollSize() > 0;
+const rollLeft = () => rollSize() - roll.length;
+function store(blob, file) {
+  if (!rollOn()) { download(blob, file); return; }
+  roll.push({ blob, file }); rollSaved = false;
+  $("developBtn").hidden = false;
+}
+addEventListener("beforeunload", event => { if (roll.length && !rollSaved) event.preventDefault(); });
+async function shareFiles(files) {
+  try {
+    if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return true; }
+  } catch (error) { if (error.name === "AbortError") return true; }
+  $("message").textContent = "This browser can't share pictures. Use Save instead.";
+  return false;
+}
+const asFiles = list => list.map(({ blob, file }) => new File([blob], file, { type: "image/jpeg" }));
+$("developBtn").onclick = () => {
+  for (const link of rollLinks) URL.revokeObjectURL(link);
+  rollLinks = roll.map(shot => URL.createObjectURL(shot.blob));
+  $("rollGrid").replaceChildren(...rollLinks.map(link => Object.assign(new Image(), { src: link })));
+  $("rollInfo").textContent = `${roll.length} of ${rollSize()} frames developed`;
+  $("develop").hidden = false;
+};
+$("rollBack").onclick = () => { $("develop").hidden = true; };
+$("rollSave").onclick = () => {
+  roll.forEach(({ blob, file }, i) => setTimeout(() => download(blob, file), i * 250));
+  rollSaved = true;
+  $("message").textContent = "Roll saved to your downloads.";
+};
+$("rollShare").onclick = async () => { if (await shareFiles(asFiles(roll))) rollSaved = true; };
+$("rollNew").onclick = () => {
+  if (!rollSaved && !confirm("Start a new roll? Photos you have not saved will be lost.")) return;
+  roll = []; rollSaved = true;
+  $("developBtn").hidden = true; $("develop").hidden = true;
+};
+
+// light controls, only where this phone offers them
+function showLight() {
+  const e = caps.exposureCompensation, modes = caps.whiteBalanceMode || [], t = caps.colorTemperature;
+  const canWB = modes.includes("manual") && !!t;
+  $("expoBox").hidden = !e; $("wbBox").hidden = !canWB; $("lightNone").hidden = !!(e || canWB);
+  if (e) { $("expo").min = e.min; $("expo").max = e.max; $("expo").step = e.step || 0.1; $("expo").value = 0; $("expoRead").textContent = "0"; }
+  $("wb").value = "0";
+}
+$("expo").oninput = () => { $("expoRead").textContent = (+$("expo").value > 0 ? "+" : "") + (+$("expo").value).toFixed(1); constrain({ exposureCompensation: +$("expo").value }); };
+$("wb").onchange = () => {
+  const kelvin = +$("wb").value, t = caps.colorTemperature;
+  constrain(kelvin ? { whiteBalanceMode: "manual", colorTemperature: Math.min(t.max, Math.max(t.min, kelvin)) } : { whiteBalanceMode: "continuous" });
+};
+$("shareBtn").onclick = async () => { const blob = await finalBlob(); if (blob) await shareFiles([new File([blob], "camera-styles.jpg", { type: "image/jpeg" })]); };
+
+// ---------- self-timer button, selfie light, histogram and focus peaking, video with looks ----------
+const TIMERS = [0, 3, 5, 10];
+$("timerBtn").onclick = () => {
+  if (sequence().count > 1) { $("message").textContent = "The timer button is for single photos. Set Photos to 1 in the settings."; return; }
+  $("seconds").value = TIMERS[(TIMERS.indexOf(+$("seconds").value) + 1) % TIMERS.length];
+  showPlate();
+};
+
+// selfie light: the screen goes white while the front camera takes the picture
+async function withSelfieLight(take) {
+  const on = $("selfieLight").checked && facing === "user";
+  if (on) { $("glow").classList.add("on"); await pause(350); }  // let the eyes and the camera adjust
+  try { return await take(); } finally { $("glow").classList.remove("on"); }
+}
+
+// the helpers: a brightness graph and red edges where the picture is sharp
+function lumaHistogram(luma, bins) {
+  const out = new Array(bins).fill(0);
+  for (const v of luma) out[Math.min(bins - 1, Math.floor(v * bins / 256))]++;
+  return out;
+}
+function edgeMask(luma, w, h, threshold) {
+  const mask = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    if (Math.abs(luma[i + 1] - luma[i - 1]) + Math.abs(luma[i + w] - luma[i - w]) > threshold) mask[i] = 1;
+  }
+  return mask;
+}
+function aids() {
+  const peak = $("showPeak").checked, graph = $("showHisto").checked, video = $("live");
+  $("histo").hidden = !(graph && stream);
+  if (!(peak || graph) || !stream || document.hidden || !video.videoWidth) { $("aids").width = 1; return; }
+  const { w, h } = cropBox(video.videoWidth, video.videoHeight, digital, 0), sw = 200, sh = Math.round(sw * h / w);
+  const small = document.createElement("canvas"); small.width = sw; small.height = sh;
+  const g = small.getContext("2d", { willReadFrequently: true });
+  g.drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, 0, 0, sw, sh);
+  const px = g.getImageData(0, 0, sw, sh).data, luma = new Float32Array(sw * sh);
+  for (let i = 0; i < luma.length; i++) luma[i] = 0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2];
+  if (graph) {
+    const bins = lumaHistogram(luma, 48), top = Math.max(...bins) || 1, hg = $("histo").getContext("2d");
+    hg.clearRect(0, 0, 96, 40); hg.fillStyle = "#000a"; hg.fillRect(0, 0, 96, 40); hg.fillStyle = "#fff";
+    bins.forEach((n, i) => { const bar = Math.round(38 * Math.sqrt(n / top)); hg.fillRect(i * 2, 40 - bar, 2, bar); });
+  }
+  const aid = $("aids"), done = aid.getContext("2d");
+  aid.width = sw; aid.height = sh;
+  aid.style.transform = facing === "user" ? "scaleX(-1)" : "";
+  if (!peak) return;
+  const mask = edgeMask(luma, sw, sh, 60), out = done.createImageData(sw, sh);
+  for (let i = 0; i < mask.length; i++) if (mask[i]) { out.data[i * 4] = 255; out.data[i * 4 + 1] = 40; out.data[i * 4 + 2] = 40; out.data[i * 4 + 3] = 255; }
+  done.putImageData(out, 0, 0);
+}
+setInterval(aids, 250);
+
+// video: the styled picture is drawn to a canvas and recorded from there
+// shortcut: recorded at 480 px wide and 15 frames a second so heavy looks keep up on a phone; raise on a faster one
+let videoMode = false, recorder = null, recStarted = 0;
+function liveFrame(target, width) {
+  const video = $("live");
+  if (!stream || !video.videoWidth) return;
+  const { w, h } = cropBox(video.videoWidth, video.videoHeight, digital, shapeRatio()), sh = Math.round(width * h / w);
+  const small = document.createElement("canvas"); small.width = width; small.height = sh;
+  small.getContext("2d").drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, 0, 0, width, sh);
+  if (look === "Original" && !adjusted()) { if (target.width !== width) { target.width = width; target.height = sh; } target.getContext("2d").drawImage(small, 0, 0); return; }
+  const done = styled(small, look), copy = document.createElement("canvas");
+  copy.width = width; copy.height = sh;
+  recolour(blended(copy, small, done));
+  if (target.width !== width) { target.width = width; target.height = sh; }
+  target.getContext("2d").drawImage(copy, 0, 0);
+}
+async function toggleRecord() {
+  if (recorder) { const stopping = recorder.finished; recorder.stop(); await stopping; return; }
+  if (!window.MediaRecorder) { $("message").textContent = "This browser can't record video."; return; }
+  const canvas = document.createElement("canvas");
+  liveFrame(canvas, 480);
+  const out = canvas.captureStream(15);
+  let mic = null;
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); mic.getAudioTracks().forEach(track => out.addTrack(track)); } catch (error) { /* silent video */ }
+  const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+  const chunks = [], rec = new MediaRecorder(out, type ? { mimeType: type, videoBitsPerSecond: 2500000 } : {});
+  const draw = setInterval(() => liveFrame(canvas, 480), 66);
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.finished = new Promise(finish => { rec.onstop = () => {
+    clearInterval(draw);
+    if (mic) mic.getTracks().forEach(track => track.stop());
+    const blob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
+    recorder = null; $("shoot").classList.remove("rec");
+    if (blob.size) { download(blob, `camera-styles-video-${Date.now()}.${blob.type.includes("mp4") ? "mp4" : "webm"}`); bumpFrames(); $("message").textContent = "Video saved to your downloads."; }
+    else $("message").textContent = "The video was empty. Try again.";
+    finish();
+  }; });
+  recorder = rec; recStarted = performance.now();
+  rec.start(500);
+  $("shoot").classList.add("rec");
+  $("message").textContent = "Recording with your look. Tap the shutter to stop.";
+}
+$("modeBtn").onclick = () => {
+  if (recorder) return;
+  videoMode = !videoMode;
+  $("modeBtn").textContent = videoMode ? "🎥 VIDEO" : "📷 PHOTO";
+  $("shoot").classList.toggle("video", videoMode);
+};
+for (const part of [$("tools"), $("developBtn")]) part.addEventListener("pointerdown", e => e.stopPropagation());  // not a tap to focus
 
 // ---------- camera body: plate readouts, look dial, shutter, zoom, focus, torch ----------
 let lastRaw = null, caps = {}, torchOn = false, zoomNow = 1, sound = null;
@@ -2246,7 +2467,9 @@ function showPlate() {
   $("lcdLook").textContent = look;
   $("lcdPlan").textContent = `${count} ${count === 1 ? "PHOTO" : "PHOTOS"} · ${+gap.toFixed(1)}s` +
     ($("blend").value !== "off" ? " · DBL" : $("order").value === "alternate" ? " · F/B" : "");
-  $("lcdFrames").textContent = "No. " + String(frames).padStart(4, "0");
+  if (recorder) $("lcdPlan").textContent = "● REC " + String(Math.floor((performance.now() - recStarted) / 60000)).padStart(2, "0") + ":" + String(Math.floor((performance.now() - recStarted) / 1000) % 60).padStart(2, "0");
+  $("timerBtn").textContent = "⏱ " + (count > 1 ? "—" : +$("seconds").value ? +$("seconds").value + "s" : "off");
+  $("lcdFrames").textContent = rollOn() ? String(Math.max(0, rollLeft())).padStart(2, "0") + "/" + rollSize() : "No. " + String(frames).padStart(4, "0");
 }
 setInterval(showPlate, 300);
 $("dialPrev").onclick = () => turnDial(-1);
@@ -2299,9 +2522,9 @@ function readCaps() {
   const track = stream && stream.getVideoTracks()[0];
   caps = track && track.getCapabilities ? track.getCapabilities() : {};
   torchOn = false;
-  zoomNow = caps.zoom ? caps.zoom.min || 1 : 1;
   $("torch").hidden = !caps.torch;
   $("torch").setAttribute("aria-pressed", "false");
+  showLight();
 }
 async function constrain(change) {
   const track = stream && stream.getVideoTracks()[0];
@@ -2329,14 +2552,9 @@ function focusPoint(box, vw, vh, x, y) {
   finder.onpointermove = e => {
     if (!touches.has(e.pointerId)) return;
     touches.set(e.pointerId, [e.clientX, e.clientY]);
-    if (touches.size !== 2 || !pinch || !caps.zoom || !pinch.gap) return;
+    if (touches.size !== 2 || !pinch || !pinch.gap) return;
     const [a, b] = [...touches.values()];
-    zoomNow = pinchZoom(pinch.zoom, Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.gap, caps.zoom.min, caps.zoom.max);
-    constrain({ zoom: zoomNow });
-    $("zoomRead").textContent = zoomNow.toFixed(1) + "×";
-    $("zoomRead").hidden = false;
-    clearTimeout(finder.fade);
-    finder.fade = setTimeout(() => { $("zoomRead").hidden = true; }, 1200);
+    setZoom(pinchZoom(pinch.zoom, Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.gap, 1, ZOOM_MAX), true);
   };
   finder.onpointerup = finder.onpointercancel = e => {
     if (tap && e.type === "pointerup" && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 12 && performance.now() - tap.time < 500) tapFocus(e.clientX, e.clientY);
@@ -2356,6 +2574,85 @@ function tapFocus(x, y) {
   mark.fade = setTimeout(() => { mark.hidden = true; }, 900);
   if (caps.focusMode && caps.focusMode.includes("single-shot")) constrain({ focusMode: "single-shot", pointsOfInterest: [{ x: facing === "user" ? 1 - at.x : at.x, y: at.y }] });
 }
+
+// ---------- zoom: wheel and .5 / 1 / 2 buttons ----------
+// the phone's own zoom first, the lens switch for .5 where it has one, and a centre crop for the rest
+let digital = 1, deviceId = null, wideId = null, zooming = false, wantZoom = null;
+const ZOOM_MAX = 8;
+
+// the back lens that is probably the wide one, among the cameras the phone lists
+function pickWide(devices) {
+  const back = devices.filter(d => d.kind === "videoinput" && /back|rear|environment/i.test(d.label));
+  const named = back.find(d => /ultra|wide|0[.,]5/i.test(d.label));
+  if (named) return named.deviceId;
+  const other = back.slice(1).find(d => !/tele|macro|depth|zoom/i.test(d.label));
+  return other ? other.deviceId : null;
+}
+const wheelZoom = (start, dx) => start * 2 ** (-dx / 120);  // dragging left zooms in
+const nearestButton = zoom => [0.5, 1, 2].reduce((best, step) => Math.abs(Math.log(step / zoom)) < Math.abs(Math.log(best / zoom)) ? step : best);
+
+function applyView() {
+  $("live").style.transform = (facing === "user" ? "scaleX(-1) " : "") + (digital > 1 ? `scale(${digital})` : "");
+}
+function showZoom() {
+  $("zoomNow").textContent = zoomNow.toFixed(1) + "×";
+  $("zoomTicks").style.backgroundPositionX = `${-Math.log2(zoomNow) * 120}px`;
+  for (const button of $("zoomBtns").children) button.setAttribute("aria-pressed", String(+button.dataset.zoom === nearestButton(zoomNow)));
+}
+async function findWide() {
+  try { wideId = pickWide(await navigator.mediaDevices.enumerateDevices()); } catch (error) { wideId = null; }
+}
+const hasWide = () => !!(caps.zoom && caps.zoom.min <= 0.6) || !!wideId;
+
+async function goZoom(x, byHand) {
+  if (!stream) return;
+  const onWide = !!deviceId;
+  if (x < 1) {
+    if (caps.zoom && caps.zoom.min <= x) { /* the phone's own zoom reaches below 1 */ }
+    else if (byHand || !wideId) {
+      if (!byHand) $("message").textContent = "This phone's browser has no 0.5× wide lens.";
+      x = 1;
+    } else {
+      x = 0.5;
+      if (!onWide) {
+        deviceId = wideId;
+        if (!await openCamera(true)) { deviceId = null; await openCamera(); return; }
+        $("message").textContent = "0.5×: using the phone's other back lens. Tap 1× to go back.";
+      }
+    }
+  } else if (onWide && facing !== "user") {  // back to the main lens
+    deviceId = null;
+    await openCamera(true);
+  }
+  const hardware = caps.zoom ? Math.min(Math.max(x, Math.max(caps.zoom.min, x < 1 ? x : 1)), caps.zoom.max) : 1;
+  x = Math.min(x, ZOOM_MAX);
+  if (caps.zoom && await constrain({ zoom: hardware })) digital = Math.max(1, x / hardware);
+  else digital = Math.max(1, x);
+  zoomNow = x;
+  applyView();
+  showZoom();
+  $("zoomRead").textContent = zoomNow.toFixed(1) + "×";
+  $("zoomRead").hidden = false;
+  clearTimeout($("zoomRead").fade);
+  $("zoomRead").fade = setTimeout(() => { $("zoomRead").hidden = true; }, 1200);
+}
+async function setZoom(x, byHand = false) {
+  wantZoom = [x, byHand];
+  if (zooming) return;  // the latest wish is picked up when the current change ends
+  zooming = true;
+  try { while (wantZoom) { const [value, hand] = wantZoom; wantZoom = null; await goZoom(value, hand); } }
+  finally { zooming = false; }
+}
+
+for (const button of $("zoomBtns").children) button.onclick = () => setZoom(+button.dataset.zoom);
+{ // the wheel: drag sideways, the ticks slide under the value
+  let from = null;
+  const wheel = $("zoomWheel");
+  wheel.onpointerdown = e => { e.stopPropagation(); from = { x: e.clientX, zoom: zoomNow }; wheel.setPointerCapture(e.pointerId); };
+  wheel.onpointermove = e => { if (from) setZoom(wheelZoom(from.zoom, e.clientX - from.x), true); };
+  wheel.onpointerup = wheel.onpointercancel = () => { from = null; };
+}
+for (const part of [$("zoomBtns"), $("zoomWheel")]) part.addEventListener("pointerdown", e => e.stopPropagation());  // not a tap to focus
 
 // ---------- live preview, more triggers, grid and level ----------
 async function renderPreview() {
@@ -2437,6 +2734,12 @@ function drawGuides() {
   if (!video.videoWidth) return;
   c.width = 720; c.height = Math.round(720 * video.videoHeight / video.videoWidth);
   const g = c.getContext("2d");
+  if (shapeRatio()) {  // dim what the chosen shape will cut off
+    const { w, h } = cropBox(c.width, c.height, 1, shapeRatio()), x = (c.width - w) / 2, y = (c.height - h) / 2;
+    g.fillStyle = "#000b";
+    g.fillRect(0, 0, c.width, y); g.fillRect(0, y + h, c.width, c.height - y - h); g.fillRect(0, y, x, h); g.fillRect(x + w, y, c.width - x - w, h);
+    g.strokeStyle = "#fff9"; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+  }
   if ($("grid").checked) {
     g.fillStyle = "#fff8";
     for (const part of [1 / 3, 2 / 3]) { g.fillRect(c.width * part - 1, 0, 2, c.height); g.fillRect(0, c.height * part - 1, c.width, 2); }
@@ -2742,6 +3045,169 @@ if (location.hash === "#test") (async () => {
     look = keepLook;
     showPlate();
     console.log("camera body: done");
+  }
+  // zoom
+  {
+    const calls = [], realConstrain = constrain, keep = { caps, zoomNow, digital, wideId, deviceId };
+    constrain = async change => { calls.push(change); return true; };
+    const label = (deviceId_, text, kind = "videoinput") => ({ deviceId: deviceId_, label: text, kind });
+    console.assert(pickWide([label("a", "camera2 0, facing back"), label("b", "camera2 1, facing front"), label("c", "camera2 2, facing back")]) === "c", "wide lens by position");
+    console.assert(pickWide([label("a", "camera2 0, facing back"), label("w", "camera2 3, ultra wide back")]) === "w" && pickWide([label("a", "camera2 0, facing back"), label("b", "camera2 1, facing front")]) === null, "wide lens by name, or none");
+    console.assert(Math.abs(wheelZoom(1, -120) - 2) < 1e-9 && Math.abs(wheelZoom(2, 120) - 1) < 1e-9 && nearestButton(0.6) === 0.5 && nearestButton(1.3) === 1 && nearestButton(1.8) === 2, "wheel maths");
+    const fakeCam = document.createElement("canvas"); fakeCam.width = 640; fakeCam.height = 480;
+    const paint_ = setInterval(() => { const f = fakeCam.getContext("2d"); f.fillStyle = "#369"; f.fillRect(0, 0, 640, 480); f.fillStyle = "#fff"; f.fillRect(Math.random() * 600, 0, 4, 4); }, 40);
+    const realGet = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = async () => fakeCam.captureStream(30);
+    await startCamera();
+    caps = {}; wideId = null;
+    await setZoom(2);
+    const cropped = await createImageBitmap(await grab());
+    console.assert(digital === 2 && zoomNow === 2 && cropped.width === 320 && cropped.height === 240 && $("live").style.transform.includes("scale(2)") && calls.length === 0, "digital 2x", digital, cropped.width);
+    await setZoom(0.5);
+    console.assert(zoomNow === 1 && digital === 1 && /no 0\.5/.test($("message").textContent), "no wide lens says so", zoomNow);
+    caps = { zoom: { min: 0.5, max: 5 } };
+    await setZoom(0.5);
+    console.assert(calls.at(-1).zoom === 0.5 && digital === 1 && zoomNow === 0.5, "phone zoom reaches 0.5", JSON.stringify(calls.at(-1)));
+    await setZoom(4);
+    console.assert(calls.at(-1).zoom === 4 && digital === 1, "phone zoom 4");
+    await setZoom(8);
+    console.assert(calls.at(-1).zoom === 5 && Math.abs(digital - 1.6) < 1e-9, "phone zoom to its limit, crop for the rest", digital);
+    caps = {}; await setZoom(1);
+    console.assert($("zoomBtns").children[1].getAttribute("aria-pressed") === "true" && $("zoomNow").textContent === "1.0×", "buttons follow the zoom");
+    // zoom arriving while another change is still running: only the last one is kept
+    caps = { zoom: { min: 1, max: 5 } };
+    constrain = async change => { calls.push(change); await pause(60); return true; };
+    calls.length = 0;
+    setZoom(2); setZoom(3); await setZoom(4); await pause(400);
+    console.assert(calls.at(-1).zoom === 4 && calls.length <= 2, "latest zoom wins", calls.length);
+    constrain = realConstrain;
+    stopCamera();
+    clearInterval(paint_);
+    navigator.mediaDevices.getUserMedia = realGet;
+    ({ caps, zoomNow, digital, wideId, deviceId } = keep);
+    console.log("zoom: done");
+  }
+  // shapes, light, roll, sharing
+  {
+    const sq = cropBox(640, 480, 1, 1), tall = cropBox(480, 640, 1, 1.25), wide = cropBox(640, 480, 1, 16 / 9), zoomed = cropBox(640, 480, 2, 1);
+    console.assert(sq.w === 480 && sq.h === 480 && tall.w === 480 && tall.h === 600 && wide.w === 640 && wide.h === 360 && zoomed.w === 240 && zoomed.h === 240 && cropBox(640, 480, 1, 0).w === 640, "crop sizes");
+    const fakeCam = document.createElement("canvas"); fakeCam.width = 640; fakeCam.height = 480;
+    const paint_ = setInterval(() => { const f = fakeCam.getContext("2d"); f.fillStyle = "#369"; f.fillRect(0, 0, 640, 480); f.fillStyle = "#fff"; f.fillRect(Math.random() * 600, 0, 4, 4); }, 40);
+    const realGet = navigator.mediaDevices.getUserMedia, realConstrain = constrain, realDownload2 = download;
+    navigator.mediaDevices.getUserMedia = async () => fakeCam.captureStream(30);
+    await startCamera();
+    $("shape").value = "square"; $("shape").onchange();
+    const picture = await createImageBitmap(await grab());
+    console.assert(picture.width === 480 && picture.height === 480, "square photo", picture.width, picture.height);
+    const g = $("guides").getContext("2d"), edge = g.getImageData(10, 270, 1, 1).data, mid = g.getImageData(360, 270, 1, 1).data;
+    console.assert(edge[3] > 100 && mid[3] === 0, "viewfinder dims outside the shape", edge[3], mid[3]);
+    $("shape").value = "polaroid"; $("shape").onchange();
+    console.assert($("border").value === "Polaroid", "polaroid shape sets the border");
+    $("shape").value = "full"; $("shape").onchange(); $("border").value = "None";
+    // light
+    const calls = []; constrain = async change => { calls.push(change); return true; };
+    caps = {}; showLight();
+    console.assert($("expoBox").hidden && $("wbBox").hidden && !$("lightNone").hidden, "no light controls offered");
+    caps = { exposureCompensation: { min: -2, max: 2, step: 0.5 }, whiteBalanceMode: ["continuous", "manual"], colorTemperature: { min: 2850, max: 6500 } }; showLight();
+    console.assert(!$("expoBox").hidden && !$("wbBox").hidden && $("lightNone").hidden && $("expo").min === "-2" && $("expo").max === "2", "light controls shown");
+    $("expo").value = "1"; $("expo").oninput();
+    console.assert(calls.at(-1).exposureCompensation === 1 && $("expoRead").textContent === "+1.0", "exposure sent");
+    $("wb").value = "3000"; $("wb").onchange();
+    console.assert(calls.at(-1).colorTemperature === 3000 && calls.at(-1).whiteBalanceMode === "manual", "white balance sent");
+    $("wb").value = "7000"; $("wb").onchange();
+    console.assert(calls.at(-1).colorTemperature === 6500, "white balance kept in range");
+    $("wb").value = "0"; $("wb").onchange();
+    console.assert(calls.at(-1).whiteBalanceMode === "continuous", "auto white balance");
+    constrain = realConstrain; caps = {};
+    // film roll
+    const saved = []; download = (blob, name) => saved.push(name);
+    setCameraLook("Original"); $("photos").value = "1"; $("seconds").value = "1"; $("roll").value = "24"; $("blend").value = "off";
+    for (let i = 0; i < 22; i++) roll.push({ blob: new Blob(["x"], { type: "image/jpeg" }), file: `f${i}.jpg` });
+    showPlate();
+    console.assert($("lcdFrames").textContent === "02/24", "frames left shown", $("lcdFrames").textContent);
+    $("photos").value = "3"; await shoot();
+    console.assert(roll.length === 22 && /left/i.test($("message").textContent), "not enough frames", roll.length, $("message").textContent);
+    $("photos").value = "1"; await shoot(); await shoot();
+    console.assert(roll.length === 24 && saved.length === 0 && !$("developBtn").hidden, "roll keeps the shots", roll.length, saved.length);
+    await shoot();
+    console.assert(roll.length === 24 && /full/i.test($("message").textContent), "full roll blocks the shutter");
+    $("developBtn").click();
+    console.assert(!$("develop").hidden && $("rollGrid").children.length === 24, "develop screen");
+    $("rollSave").click(); await pause(24 * 250 + 300);
+    console.assert(saved.length === 24 && rollSaved, "save all", saved.length);
+    let shared = 0; navigator.canShare = () => true; navigator.share = async data => { shared = data.files.length; };
+    $("rollShare").click(); await pause(100);
+    console.assert(shared === 24, "share all", shared);
+    $("rollNew").click();
+    console.assert(roll.length === 0 && $("develop").hidden && $("developBtn").hidden, "new roll");
+    $("roll").value = "0"; showPlate();
+    // sharing one photo from the editor
+    $("last").click();
+    shared = 0; $("shareBtn").click(); await pause(1500);
+    console.assert(shared === 1, "share one photo", shared);
+    download = realDownload2;
+    stopCamera();
+    clearInterval(paint_);
+    navigator.mediaDevices.getUserMedia = realGet;
+    $("shape").value = "full";
+    console.log("four features: done");
+  }
+  // timer button, selfie light, aids, video
+  {
+    const bins = lumaHistogram([0, 0, 255, 255], 4);
+    console.assert(bins[0] === 2 && bins[3] === 2 && bins[1] === 0, "histogram bins", bins);
+    const half = new Float32Array(100); for (let y = 0; y < 10; y++) for (let x = 5; x < 10; x++) half[y * 10 + x] = 255;
+    const edge = edgeMask(half, 10, 10, 60), flat = edgeMask(new Float32Array(100), 10, 10, 60);
+    console.assert(edge[5 * 10 + 4] === 1 && edge[5 * 10 + 5] === 1 && edge[5 * 10 + 2] === 0 && edge[5 * 10 + 8] === 0 && !flat.includes(1), "edge mask");
+    const fakeCam = document.createElement("canvas"); fakeCam.width = 640; fakeCam.height = 480;
+    const paint_ = setInterval(() => { const f = fakeCam.getContext("2d"); f.fillStyle = "#369"; f.fillRect(0, 0, 640, 480); f.fillStyle = "#fff"; f.fillRect(100 + Math.random() * 300, 100, 150, 150); }, 40);
+    const realGet = navigator.mediaDevices.getUserMedia, realDownload3 = download;
+    navigator.mediaDevices.getUserMedia = async () => fakeCam.captureStream(30);
+    facing = "user";
+    await startCamera();
+    await pause(300);
+    // timer
+    $("photos").value = "1"; $("seconds").value = "3"; $("timerBtn").click();
+    console.assert($("seconds").value === "5", "timer 5");
+    $("timerBtn").click(); $("timerBtn").click();
+    console.assert($("seconds").value === "0", "timer off");
+    $("timerBtn").click(); showPlate();
+    console.assert($("seconds").value === "3" && /3s/.test($("timerBtn").textContent), "timer 3 and label", $("timerBtn").textContent);
+    $("photos").value = "3"; $("timerBtn").click();
+    console.assert($("seconds").value === "3" && /single/.test($("message").textContent), "timer button only for single photos");
+    // aids
+    $("showHisto").checked = true; $("showPeak").checked = true; aids();
+    const hp = $("histo").getContext("2d").getImageData(0, 0, 96, 40).data, ap = $("aids").getContext("2d").getImageData(0, 0, $("aids").width, $("aids").height).data;
+    console.assert(!$("histo").hidden && hp.some((v, i) => i % 4 === 3 && v > 0) && ap.some((v, i) => i % 4 === 3 && v > 0), "histogram and peaking drawn");
+    $("showHisto").checked = false; $("showPeak").checked = false; aids();
+    console.assert($("histo").hidden && $("aids").width === 1, "aids switched off");
+    // selfie light
+    const saved = []; download = (blob, name) => saved.push({ blob, name });
+    setCameraLook("Original"); $("photos").value = "1"; $("seconds").value = "1"; $("roll").value = "0"; $("selfieLight").checked = true;
+    let glowSeen = false; const watch_ = setInterval(() => { if ($("glow").classList.contains("on")) glowSeen = true; }, 20);
+    await shoot();
+    clearInterval(watch_);
+    console.assert(glowSeen && !$("glow").classList.contains("on") && saved.length === 1, "selfie light on during the shot, off after", glowSeen, saved.length);
+    $("selfieLight").checked = false;
+    // video
+    $("modeBtn").click();
+    console.assert(videoMode && /VIDEO/.test($("modeBtn").textContent), "video mode");
+    setCameraLook("Sepia");
+    await shoot();
+    console.assert(recorder && $("shoot").classList.contains("rec"), "recording started");
+    await pause(1800);
+    await shoot();
+    const clip = saved.find(s => /video/.test(s.name));
+    console.assert(!recorder && clip && clip.blob.size > 1000 && clip.blob.type.startsWith("video/"), "video saved", clip && clip.blob.size, clip && clip.blob.type);
+    $("modeBtn").click();
+    console.assert(!videoMode, "back to photo mode");
+    download = realDownload3;
+    stopCamera();
+    clearInterval(paint_);
+    navigator.mediaDevices.getUserMedia = realGet;
+    facing = "environment";
+    setCameraLook("Original");
+    console.log("timer, light, aids, video: done");
   }
 })();
 </script>
